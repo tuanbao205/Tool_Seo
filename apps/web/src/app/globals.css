@@ -1,0 +1,167 @@
+@import "tailwindcss";
+@import "@fontsource-variable/manrope";
+
+@theme {
+  --color-primary: #0068ff;
+  --color-primary-hover: #0058db;
+  --color-primary-light: #eff6ff;
+  --font-sans: "Manrope Variable", "Segoe UI", sans-serif;
+}
+
+:root {
+  --ink-950: #111827;
+  --ink-800: #243044;
+  --ink-600: #526078;
+  --ink-400: #8792a5;
+  --brand: #0068ff;
+  --brand-hover: #0058db;
+  --paper: #f8fafc;
+  --paper-bright: #ffffff;
+  --line: #e2e8f0;
+  --indigo: #0f172a;
+  --indigo-soft: #eff6ff;
+  --lime: #dbeafe;
+  --coral: #0068ff;
+  --teal: #0068ff;
+  --warning: #a65a21;
+  --danger: #b23a48;
+  --shadow-sm: 0 1px 2px rgb(15 23 42 / 5%);
+  --shadow-lg: 0 18px 50px rgb(17 24 39 / 14%);
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --font-body: "Manrope Variable", "Segoe UI", sans-serif;
+  --font-display: "Manrope Variable", "Segoe UI", sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--paper);
+  color: var(--ink-950);
+  font-family: var(--font-body);
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  background: var(--paper);
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 3px solid var(--coral);
+  outline-offset: 3px;
+}
+
+.skipLink {
+  position: fixed;
+  top: -80px;
+  left: 16px;
+  z-index: 1000;
+  border-radius: 999px;
+  background: var(--lime);
+  color: var(--ink-950);
+  font-weight: 800;
+  padding: 10px 16px;
+}
+
+.skipLink:focus {
+  top: 16px;
+}
+
+.eyebrow {
+  color: var(--teal);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.displayTitle {
+  font-family: var(--font-display);
+  font-size: clamp(1.65rem, 2.5vw, 2.25rem);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+  margin: 0;
+}
+
+.primaryButton,
+.secondaryButton {
+  align-items: center;
+  border-radius: 8px;
+  display: inline-flex;
+  font-size: 0.82rem;
+  font-weight: 800;
+  gap: 8px;
+  justify-content: center;
+  min-height: 42px;
+  padding: 0 18px;
+  transition:
+    transform 160ms ease,
+    box-shadow 160ms ease,
+    background 160ms ease;
+}
+
+.primaryButton {
+  background: var(--brand);
+  border: 1px solid var(--brand);
+  color: white;
+}
+
+.secondaryButton {
+  background: var(--paper-bright);
+  border: 1px solid var(--line);
+  color: var(--ink-800);
+}
+
+.primaryButton:hover,
+.secondaryButton:hover {
+  box-shadow: var(--shadow-sm);
+  transform: translateY(-2px);
+}
+
+.srOnly {
+  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
+  height: 1px;
+  overflow: hidden;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "name": "hupuna-seo",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Hệ điều hành SEO: research, strategy, content, review, publish và learn.",
+  "packageManager": "pnpm@10.28.2",
+  "engines": {
+    "node": ">=22.22.3",
+    "pnpm": ">=10.28.2"
+  },
+  "scripts": {
+    "dev": "pnpm build:packages && pnpm --parallel --filter @hupuna/api --filter @hupuna/web dev",
+    "build:packages": "pnpm --filter @hupuna/contracts build",
+    "build": "pnpm -r build",
+    "typecheck": "pnpm build:packages && pnpm -r typecheck",
+    "lint": "pnpm build:packages && pnpm -r lint",
+    "test": "pnpm -r test",
+    "test:coverage": "pnpm -r test:coverage",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "quality": "pnpm typecheck && pnpm lint && pnpm test && pnpm build"
+  },
+  "devDependencies": {
+    "prettier": "^3.7.4",
+    "typescript": "^6.0.0"
+  }
+}
+

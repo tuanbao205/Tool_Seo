@@ -1,0 +1,389 @@
+openapi: 3.1.0
+info:
+  title: Hupuna SEO API
+  version: 0.1.0
+  description: API contract cho vertical slice research-to-publish.
+servers:
+  - url: http://localhost:4100/api/v1
+tags:
+  - name: Health
+  - name: Dashboard
+  - name: Research
+  - name: Strategy
+  - name: Workflow
+  - name: Competitors
+  - name: Performance
+  - name: Site Audit
+  - name: Automation
+  - name: Publishing
+  - name: Operations
+paths:
+  /health:
+    get:
+      tags: [Health]
+      summary: Kiểm tra API và persistence adapter
+      responses:
+        "200":
+          description: API sẵn sàng
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Envelope"
+  /dashboard:
+    get:
+      tags: [Dashboard]
+      summary: Lấy snapshot dashboard của project hiện tại
+      responses:
+        "200":
+          description: Dashboard snapshot
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Envelope"
+  /research/runs:
+    post:
+      tags: [Research]
+      summary: Hợp nhất provider keyword live và lưu snapshot/provenance vào MongoDB
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [seed]
+              properties:
+                seed: { type: string, minLength: 2, maxLength: 200 }
+                country:
+                  { type: string, minLength: 2, maxLength: 2, default: VN }
+                language:
+                  { type: string, minLength: 2, maxLength: 10, default: vi }
+      responses:
+        "201":
+          description: Research run, provider summary và keyword snapshot đã được lưu
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Envelope" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+  /research/runs/{id}:
+    get:
+      tags: [Research]
+      summary: Lấy research snapshot theo workspace hiện tại
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Research snapshot
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Envelope" }
+        "404": { description: Research run không tồn tại trong workspace }
+  /strategy/keyword-selection:
+    post:
+      tags: [Strategy]
+      summary: Chuyển keyword đã chọn thành content workflow item
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [runId, keywordIds]
+              properties:
+                runId: { type: string, format: uuid }
+                keywordIds:
+                  type: array
+                  minItems: 1
+                  maxItems: 100
+                  uniqueItems: true
+                  items: { type: string, minLength: 1 }
+      responses:
+        "201":
+          description: Danh sách item đã tạo và keyword đã bỏ qua vì tồn tại
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Envelope" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { description: Research run hoặc keyword không hợp lệ }
+  /workflow/items:
+    get:
+      tags: [Workflow]
+      summary: Danh sách content workflow có phân trang
+      parameters:
+        - in: query
+          name: page
+          schema: { type: integer, minimum: 1, default: 1 }
+        - in: query
+          name: pageSize
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      responses:
+        "200":
+          description: Danh sách content item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Envelope"
+    post:
+      tags: [Workflow]
+      summary: Tạo content item từ opportunity đã duyệt
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title, primaryKeyword, intent]
+              properties:
+                title: { type: string, minLength: 3, maxLength: 180 }
+                primaryKeyword: { type: string, minLength: 2, maxLength: 200 }
+                intent:
+                  type: string
+                  enum:
+                    [
+                      informational,
+                      commercial,
+                      transactional,
+                      navigational,
+                      local,
+                    ]
+      responses:
+        "201": { description: Content item đã tạo }
+        "400": { $ref: "#/components/responses/ValidationError" }
+  /workflow/items/{id}/transition:
+    post:
+      tags: [Workflow]
+      summary: Chuyển trạng thái content item qua state machine
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [to]
+              properties:
+                to: { $ref: "#/components/schemas/WorkflowStatus" }
+                note: { type: string, maxLength: 500 }
+      responses:
+        "200": { description: Trạng thái đã chuyển }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { description: Không tìm thấy content item }
+        "409": { description: Transition không hợp lệ }
+  /competitors/analyze:
+    post:
+      tags: [Competitors]
+      summary: Thu SERP organic và tính keyword gap; không có credential thì trả snapshot not_configured
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CompetitorAnalysisInput" }
+      responses:
+        "201": { description: Competitor analysis đã lưu }
+        "400": { $ref: "#/components/responses/ValidationError" }
+  /competitors/latest:
+    get:
+      tags: [Competitors]
+      summary: Lấy competitor analysis gần nhất trong workspace
+      responses:
+        "200": { description: Snapshot gần nhất hoặc null }
+  /performance/sync:
+    post:
+      tags: [Performance]
+      summary: Đồng bộ GSC Search Analytics theo query và page
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PerformanceSyncInput" }
+      responses:
+        "201": { description: Performance snapshot đã lưu }
+        "400": { $ref: "#/components/responses/ValidationError" }
+  /performance/latest:
+    get:
+      tags: [Performance]
+      summary: Lấy performance snapshot gần nhất
+      responses:
+        "200": { description: Snapshot gần nhất hoặc null }
+  /site-audit/runs:
+    post:
+      tags: [Site Audit]
+      summary: Crawl website public cùng origin và chấm technical health
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SiteAuditInput" }
+      responses:
+        "201": { description: Audit run đã lưu }
+        "400": { $ref: "#/components/responses/ValidationError" }
+  /site-audit/latest:
+    get:
+      tags: [Site Audit]
+      summary: Lấy site audit gần nhất
+      responses:
+        "200": { description: Audit run gần nhất hoặc null }
+  /automation/content/{id}/briefs:
+    post:
+      tags: [Automation]
+      summary: Sinh nhiều kịch bản content bằng LLM hoặc template có nhãn
+      parameters: [{ $ref: "#/components/parameters/ContentId" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [scenarioCount, tone]
+              properties:
+                scenarioCount: { type: integer, minimum: 1, maximum: 5, default: 3 }
+                tone: { type: string, minLength: 2, maxLength: 100 }
+      responses:
+        "201": { description: Brief scenarios đã lưu }
+  /automation/content/{id}/briefs/latest:
+    get:
+      tags: [Automation]
+      summary: Lấy brief gần nhất của content item
+      parameters: [{ $ref: "#/components/parameters/ContentId" }]
+      responses:
+        "200": { description: Brief gần nhất hoặc null }
+  /automation/content/{id}/feedback:
+    post:
+      tags: [Automation]
+      summary: Lưu reviewer feedback và sinh rule candidate khi cần
+      parameters: [{ $ref: "#/components/parameters/ContentId" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [rating, categories, comment]
+              properties:
+                rating: { type: integer, minimum: 1, maximum: 5 }
+                categories: { type: array, minItems: 1, items: { type: string, enum: [intent, factual, structure, tone, seo, brand] } }
+                comment: { type: string, minLength: 3, maxLength: 2000 }
+      responses:
+        "201": { description: Feedback đã lưu }
+  /publishing/items/{id}/wordpress:
+    post:
+      tags: [Publishing]
+      summary: Tạo draft hoặc publish WordPress sau workflow approval
+      parameters: [{ $ref: "#/components/parameters/ContentId" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PublishContentInput" }
+      responses:
+        "201": { description: Publication run đã lưu }
+        "409": { description: Content item chưa đủ điều kiện publish }
+  /publishing/items/{id}/latest:
+    get:
+      tags: [Publishing]
+      summary: Lấy publication run gần nhất của content item
+      parameters: [{ $ref: "#/components/parameters/ContentId" }]
+      responses:
+        "200": { description: Publication run gần nhất hoặc null }
+  /operations:
+    get:
+      tags: [Operations]
+      summary: Lấy connector status, quota ngày và 20 job gần nhất
+      responses:
+        "200": { description: Operations snapshot }
+components:
+  parameters:
+    ContentId:
+      in: path
+      name: id
+      required: true
+      schema: { type: string, format: uuid }
+  responses:
+    ValidationError:
+      description: Dữ liệu đầu vào không hợp lệ
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+  schemas:
+    CompetitorAnalysisInput:
+      type: object
+      required: [keywords]
+      properties:
+        keywords: { type: array, minItems: 1, maxItems: 20, items: { type: string, minLength: 2, maxLength: 200 } }
+        ownDomain: { type: string, minLength: 3, maxLength: 253 }
+        competitorDomains: { type: array, maxItems: 10, items: { type: string } }
+        country: { type: string, minLength: 2, maxLength: 2, default: VN }
+        language: { type: string, minLength: 2, maxLength: 10, default: vi }
+    PerformanceSyncInput:
+      type: object
+      required: [siteUrl, startDate, endDate]
+      properties:
+        siteUrl: { type: string, minLength: 3, maxLength: 500 }
+        startDate: { type: string, format: date }
+        endDate: { type: string, format: date }
+        rowLimit: { type: integer, minimum: 1, maximum: 25000, default: 1000 }
+    SiteAuditInput:
+      type: object
+      required: [url]
+      properties:
+        url: { type: string, format: uri }
+        maxPages: { type: integer, minimum: 1, maximum: 25, default: 10 }
+    PublishContentInput:
+      type: object
+      required: [title, content]
+      properties:
+        title: { type: string, minLength: 3, maxLength: 200 }
+        content: { type: string, minLength: 20 }
+        excerpt: { type: string, maxLength: 500, default: "" }
+        mode: { type: string, enum: [draft, publish], default: draft }
+    WorkflowStatus:
+      type: string
+      enum:
+        - backlog
+        - research_ready
+        - brief_draft
+        - brief_in_review
+        - brief_approved
+        - drafting
+        - content_in_review
+        - changes_requested
+        - approved
+        - scheduled
+        - publishing
+        - published
+        - monitoring
+        - update_required
+        - archived
+    Envelope:
+      type: object
+      required: [success, statusCode, data, timestamp, path, requestId]
+      properties:
+        success: { type: boolean, const: true }
+        statusCode: { type: integer }
+        data: {}
+        meta: { type: object, additionalProperties: true }
+        timestamp: { type: string, format: date-time }
+        path: { type: string }
+        requestId: { type: string, format: uuid }
+    ErrorEnvelope:
+      type: object
+      required:
+        [success, statusCode, errorCode, message, timestamp, path, requestId]
+      properties:
+        success: { type: boolean, const: false }
+        statusCode: { type: integer }
+        errorCode: { type: string }
+        message: { type: string }
+        details: { type: array, items: {} }
+        timestamp: { type: string, format: date-time }
+        path: { type: string }
+        requestId: { type: string, format: uuid }

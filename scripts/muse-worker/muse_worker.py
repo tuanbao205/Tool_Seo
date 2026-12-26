@@ -6,11 +6,13 @@
 """
 
 import json
+import os
 import sys
 import threading
 import time
 import urllib.error
 import urllib.request
+from http.client import HTTPException
 from datetime import datetime
 from pathlib import Path
 
@@ -20,6 +22,8 @@ PAUSE = 4
 THREADS = 2
 # Cùng giờ với keep-warm: ngoài giờ này, hỏi việc liên tục sẽ làm Render hết giờ miễn phí.
 OPEN_DAYS, OPEN_HOURS = range(0, 6), range(8, 19)
+# Mất mạng hay web khởi động lại giữa chừng: HTTPException không thuộc OSError, bỏ sót là cả chương trình tắt.
+OFFLINE = (OSError, ValueError, HTTPException)
 # Máy có thể đặt proxy hệ thống; muse2api nằm ngay trên máy nên không đi qua đó.
 local = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
@@ -53,7 +57,7 @@ def muse_ready() -> bool:
     try:
         with local.open(f"{LOCAL}/readyz", timeout=5) as response:
             return json.load(response).get("ready") is True
-    except (OSError, ValueError):
+    except OFFLINE:
         return False
 
 
@@ -67,10 +71,10 @@ def draw(job: dict, key: str) -> dict:
     except urllib.error.HTTPError as error:
         try:
             reason = json.load(error)["error"]["message"]
-        except (ValueError, LookupError, TypeError):
+        except (*OFFLINE, LookupError, TypeError):
             reason = f"muse2api trả HTTP {error.code}"
         return {"error": str(reason)[:300]}
-    except (OSError, ValueError, LookupError, TypeError) as error:
+    except (*OFFLINE, LookupError, TypeError) as error:
         return {"error": f"muse2api không trả ảnh ({type(error).__name__})"}
 
 
@@ -81,7 +85,7 @@ def send(url: str, key: str, body: dict) -> bool:
         except urllib.error.HTTPError as error:
             say(f"Web không nhận ảnh: HTTP {error.code}")
             return False
-        except (OSError, ValueError):
+        except OFFLINE:
             time.sleep(3)
     return False
 
@@ -118,7 +122,7 @@ def work(web: str, key: str, folder: Path, always: bool) -> None:
                 state = "Đã nối với web, đang chờ việc." if ready else "Chưa thấy muse2api sẵn sàng. Kiểm tra cửa sổ muse2api và tài khoản muse.ai."
             except urllib.error.HTTPError as error:
                 state = "Web từ chối khóa trong muse-worker.env." if error.code == 401 else f"Web đang bận (HTTP {error.code}), sẽ thử lại."
-            except (OSError, ValueError):
+            except OFFLINE:
                 state = "Chưa nối được với web, sẽ thử lại."
         if state != last:
             say(state)
@@ -130,8 +134,22 @@ def work(web: str, key: str, folder: Path, always: bool) -> None:
         time.sleep(PAUSE)
 
 
+def keep_running() -> None:
+    """Windows: the computer does not doze off, and a click in the window does not freeze the program."""
+    if os.name != "nt":
+        return
+    from ctypes import byref, windll, wintypes
+    kernel = windll.kernel32
+    kernel.SetThreadExecutionState(0x80000001)  # ES_CONTINUOUS | ES_SYSTEM_REQUIRED
+    kernel.GetStdHandle.restype = wintypes.HANDLE
+    window, mode = wintypes.HANDLE(kernel.GetStdHandle(-10)), wintypes.DWORD()
+    if kernel.GetConsoleMode(window, byref(mode)):
+        kernel.SetConsoleMode(window, (mode.value | 0x80) & ~0x40)  # ENABLE_EXTENDED_FLAGS, no QUICK_EDIT_MODE
+
+
 def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    keep_running()
     env = read_env(HERE / "muse-worker.env")
     web, key = env.get("WRITER_URL", "").rstrip("/"), env.get("MUSE_WORKER_KEY", "")
     if not web or not key:

@@ -163,3 +163,26 @@ def test_new_picture_waits_for_a_look_unless_the_user_chose_otherwise(client, mo
 
 def test_only_the_tool_may_cancel(client):
     assert client.post("/images/requests/1/cancel").status_code in (401, 403)
+
+
+def test_worker_script_survives_a_cut_connection(monkeypatch):
+    path = Path(__file__).parents[3] / "scripts" / "muse-worker" / "muse_worker.py"
+    spec = importlib.util.spec_from_file_location("muse_worker_script", path)
+    script = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(script)
+    asked = []
+
+    def cut(*_):
+        asked.append(1)
+        raise script.HTTPException("cut")
+
+    def pause(_):
+        if len(asked) == 3:
+            raise KeyboardInterrupt
+
+    monkeypatch.setattr(script, "muse_ready", lambda: True)
+    monkeypatch.setattr(script, "post", cut)
+    monkeypatch.setattr(script.time, "sleep", pause)
+    with pytest.raises(KeyboardInterrupt):
+        script.work("http://web", "key", path.parent, True)
+    assert script.draw({"prompt": "x"}, "key") == {"error": "muse2api không trả ảnh (HTTPException)"}

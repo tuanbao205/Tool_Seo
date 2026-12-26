@@ -351,3 +351,20 @@ def test_only_a_change_to_the_product_brings_its_construction():
     build = image_module.brief.structures()["bag-twisted"]["build"]
     asked = lambda change: image_module.brief.edited_picture(NoLlm(), "Túi giấy Kraft trên bàn", change, False)
     assert build in asked("Quai dán ở trong") and build not in asked("Nền sáng hơn")
+
+
+def test_every_group_of_products_has_a_photographers_look():
+    brief = image_module.brief
+    assert {item["group"] for item in brief.structures().values()} == set(brief.looks())
+    assert all(look["light"] and look["camera"] and len(look["sets"]) >= 2 for look in brief.looks().values())
+
+
+def test_the_look_brings_a_setting_only_when_the_scene_has_none():
+    brief = image_module.brief
+    bare = brief.new_picture(NoLlm(), "Hộp cứng nắp nam châm màu xanh rêu mở nắp")
+    placed = brief.new_picture(NoLlm(), "Hộp cứng nắp nam châm mở nắp trên bàn gỗ")
+    light = brief.looks()["rigid"]["light"]
+    assert light in bare and any(place in bare for place in brief.looks()["rigid"]["sets"])
+    assert light in placed and "Setting:" not in placed
+    assert bare == brief.new_picture(NoLlm(), "Hộp cứng nắp nam châm màu xanh rêu mở nắp")
+    assert "How it is photographed" not in brief.new_picture(NoLlm(), "Máy ảnh")

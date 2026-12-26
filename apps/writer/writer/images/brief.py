@@ -8,6 +8,7 @@ import json
 import logging
 from functools import cache
 from pathlib import Path
+from zlib import crc32
 
 from pydantic import Field
 
@@ -20,8 +21,9 @@ from writer.templates import plain
 log = logging.getLogger(__name__)
 
 _LOOK = (
-    "It must pass for an unretouched photograph from a real camera: true paper and board texture, slightly soft folds, "
-    "natural contact shadows, believable proportions and perspective, balanced neutral colors. "
+    "a real camera photograph with a light professional retouch: true paper and board texture, clean straight edges, "
+    "natural contact shadows, believable proportions and perspective, restrained true-to-life colors, "
+    "highlights that keep detail, no plastic smoothness, no glow, no oversaturation. "
     "Every box or bag must be physically possible to fold and assemble. "
     "Do not invent Hupuna branding, certifications, machinery, or factory details. "
     "Show a logo, label or printed words only where the scene describes them. "
@@ -31,11 +33,33 @@ _LOOK = (
 
 MAX_STRUCTURES = 3
 
+# A scene that names its own surroundings keeps them; the look then brings only the light and the camera.
+_PLACES = ("nền", "bàn", "mặt gỗ", "mặt đá", "kho", "xưởng", "cửa hàng", "quầy", "kệ", "sàn", "phòng", "ngoài trời", "bếp", "quanh pallet", "pallet hàng", "pallet xếp", "pallet thùng", "kiện pallet",
+           "background", "table", "tabletop", "desk", "wall", "floor", "warehouse", "shop", "counter", "surface", "sweep")
+
 
 @cache
 def structures() -> dict[str, dict]:
     listed = json.loads(Path(__file__).with_name("structures.json").read_text(encoding="utf-8"))
     return {item["id"]: item for item in listed}
+
+
+@cache
+def looks() -> dict[str, dict]:
+    """How a product photographer lights and frames each group of products."""
+    return json.loads(Path(__file__).with_name("looks.json").read_text(encoding="utf-8"))
+
+
+def _look(ids: list[str], scene: str) -> str:
+    """The first product leads. The same scene always gets the same set, different scenes vary."""
+    group = next((structures()[id]["group"] for id in ids if id in structures()), None)
+    if group is None:
+        return ""
+    look, words = looks()[group], f" {plain(scene)} "
+    placed = any(f" {word} " in words for word in _PLACES)
+    setting = "" if placed else f" Setting: {look['sets'][crc32(scene.encode()) % len(look['sets'])]}."
+    return (f"\n\nHow it is photographed, unless the scene asks for another view or light:{setting} "
+            f"Light: {look['light']} Camera: {look['camera']}")
 
 
 _ABOUT_BUILD = ("quai", "khoen", "mắt cáo", "nắp", "đáy", "hông", "cánh", "vách", "mép", "nếp", "sóng", "tai", "cấu tạo", "kết cấu", "cấu trúc")
@@ -94,18 +118,21 @@ class ChangeBrief(Camel):
 
 def new_picture(llm: Llm, shot: str, about: str = "") -> str:
     shot = shot.strip()
-    built = ""
     try:
         wanted = llm.json_call("image-brief", load_prompt("image-photographer", task="image-brief"), [],
                               "\n\n".join(filter(None, (_choices(), about, tagged("canh_chup", shot)))), PictureBrief, 1200)
-        scene, built = wanted.prompt, _built(wanted.structures)
+        scene, kinds = wanted.prompt, wanted.structures
     except LlmError:
         # The scene alone still makes a picture; that is better than none.
         log.warning("Không viết được yêu cầu chụp, dùng thẳng cảnh đã ghi", exc_info=True)
-        scene, built = shot, _built(_named(shot))
-    return ("Create a photorealistic commercial photograph for a Vietnamese packaging company's website. "
-            f"{_LOOK} Leave the upper right corner as plain background. "
-            f"If the scene asks for two details far apart on one product, step back and show the whole product.\n\nScene: {scene}{built}")
+        scene, kinds = shot, _named(shot)
+    return ("Create a photorealistic commercial photograph for a Vietnamese packaging company's website, "
+            "taken by an experienced packaging photographer.\n\n"
+            f"Scene: {scene}{_built(kinds)}{_look(kinds, scene)}\n\n"
+            "Composition: the product is the clear hero, standing firmly on the surface with generous calm space around it; "
+            "leave the upper right corner as plain background. "
+            "If the scene asks for two details far apart on one product, step back and show the whole product.\n"
+            f"Finish: {_LOOK}")
 
 
 def edited_picture(llm: Llm, shot: str, change: str, branded: bool) -> str:

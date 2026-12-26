@@ -1,0 +1,46 @@
+{
+"bag": {
+ "light": "One large soft window light from the left and slightly behind; a white card on the right opens the shadows. The light grazes the paper so its fibres and creases read, one big panel is clearly brighter than the side gusset, and a soft shadow stretches to the right.",
+ "camera": "80 mm lens at the height of the middle of the bag, three-quarter view, upright lines truly vertical.",
+ "sets": ["a seamless pale grey-beige paper sweep with no horizon line", "a pale limestone tabletop against a warm off-white plaster wall", "a light oak tabletop with a cream wall far out of focus"]},
+"carton": {
+ "light": "Large soft daylight from the left at 45 degrees, gentle fill from the right. Each visible face of the board has its own clear tone, the cut edges catch a thin highlight and the inside of the box falls off softly without going black.",
+ "camera": "70 mm lens, three-quarter view from slightly above, the whole box sharp from front corner to back.",
+ "sets": ["a seamless light cool-grey paper sweep that lets the brown board stand out", "a clean pale wooden packing table with a plain light wall far out of focus", "a smooth light concrete surface against a plain warm white wall"]},
+"box": {
+ "light": "Soft directional light from the left, darker card on the right so every white edge separates from the background; faint satin sheen on the paperboard, crisp folds, a soft contact shadow.",
+ "camera": "90 mm lens, three-quarter view from slightly above, crisp front corner.",
+ "sets": ["a seamless muted clay-beige paper sweep, clearly darker than the box", "a honed pale stone slab against a muted sage-grey wall", "a seamless soft grey paper sweep"]},
+"rigid": {
+ "light": "Soft window light from the left and behind draws a fine highlight along the wrapped edges and a long gentle shadow; low contrast fill keeps detail inside the box.",
+ "camera": "85 mm lens, three-quarter view from slightly above, elegant and calm, the box filling about half of the frame.",
+ "sets": ["a honed travertine slab against a warm beige plaster wall", "a seamless taupe paper sweep in a tone close to the box", "a pale linen-covered table with a warm grey wall far out of focus"]},
+"film": {
+ "light": "A strip light from behind and to the left runs long clean highlights along the clear film and makes its edges glow; soft weak fill from the front keeps the layers readable.",
+ "camera": "70 mm lens, low three-quarter view along the length of the roll.",
+ "sets": ["a seamless mid-grey paper sweep that shows the clear edges", "a smooth concrete surface with a plain grey wall far out of focus"]},
+"tape": {
+ "light": "Soft light from the left with a narrow strip light behind: a smooth highlight wraps around each roll and the thin wound layers show on its side.",
+ "camera": "100 mm macro lens at the height of the rolls, the front roll tack sharp.",
+ "sets": ["a seamless light grey paper sweep", "a clean sheet of brown corrugated board with a plain light wall far out of focus"]},
+"bubble": {
+ "light": "Soft light from behind and to the left passes through the clear film so each air bubble has its own small round highlight and shadow; weak fill from the front.",
+ "camera": "90 mm lens, three-quarter view, the nearest bubbles tack sharp.",
+ "sets": ["a seamless mid-grey paper sweep that shows the clear edges", "a pale blue-grey paper sweep"]},
+"foam": {
+ "light": "Soft low light from the left grazes the surface so the tiny closed cells and the thickness of the cut edge are visible; white areas keep detail and never burn out.",
+ "camera": "90 mm lens, three-quarter view, the cut edge tack sharp.",
+ "sets": ["a seamless mid-grey paper sweep, clearly darker than the foam", "a seamless muted blue-grey paper sweep"]},
+"air": {
+ "light": "Soft light from behind and to the left gives each air cushion a clean edge highlight and makes the clear film glow; weak fill from the front.",
+ "camera": "70 mm lens, three-quarter view from above.",
+ "sets": ["a seamless mid-grey paper sweep", "a clean pale wooden packing table"]},
+"tray": {
+ "light": "Soft light from behind and to the left traces the rims and the bottom of every cavity; weak fill from the front.",
+ "camera": "90 mm lens, three-quarter view from above so the depth of the cavities is clear.",
+ "sets": ["a seamless mid-grey paper sweep that shows the edges", "a honed pale stone slab with a muted sage-grey background"]},
+"print": {
+ "light": "Soft window light from the left at a low angle shows the thickness of the paper and its slight texture, with thin shadows under the edges.",
+ "camera": "85 mm lens, view from above at about 45 degrees, the front edge tack sharp.",
+ "sets": ["a honed pale stone slab", "a seamless muted clay-beige paper sweep", "a light oak tabletop"]}
+}

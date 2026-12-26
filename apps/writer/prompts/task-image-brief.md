@@ -5,4 +5,4 @@
 - Khi cảnh có nhiều món cạnh nhau, tả lần lượt từ trái sang phải và nêu điểm khác nhau nhìn thấy được.
 - Khi cảnh đòi chữ, số hoặc nhiều thứ khó vẽ, giữ phần quan trọng nhất và tả đơn giản. Chữ bắt buộc phải có thì đặt trong ngoặc kép, đúng nguyên văn.
 - Nếu <canh_chup> trái với cấu tạo thật, ưu tiên cấu tạo thật.
-- Câu cuối nói về ống kính, ánh sáng và bối cảnh.
+- Câu cuối nêu bối cảnh và góc chụp nếu cảnh có yêu cầu; cảnh không nói thì bỏ qua, không tự bịa.

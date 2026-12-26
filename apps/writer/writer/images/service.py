@@ -390,7 +390,7 @@ class ImageService(DraftService):
         if change:
             image, mime, model = self._edited(article_id, images[index], change, cancelled)
         else:
-            prompt = brief.new_picture(self.llm, images[index].shot, self._about(article, images[index]))
+            prompt = brief.new_picture(self.llm, images[index].shot, self._about(article, images[index]), images[index].alt)
             image, mime, model = self._generate_from_prompt(prompt, cancelled)
         # Most providers cannot be stopped half way: what they send is thrown away instead.
         if cancelled():

@@ -324,7 +324,7 @@ def test_every_product_kind_says_how_it_is_built_and_what_is_wrong():
     listed = image_module.brief.structures()
     assert len(listed) >= 25
     for item in listed.values():
-        assert item.keys() - {"not"} == {"id", "name", "build", "avoid", "group", "words", "usual"} and item["avoid"].startswith(("No", "The lid"))
+        assert item.keys() - {"not", "look"} == {"id", "name", "build", "avoid", "group", "words", "usual"} and item["avoid"].startswith(("No", "The lid"))
         assert 100 < len(item["build"]) < 1200
 
 
@@ -339,6 +339,9 @@ def test_every_product_kind_says_how_it_is_built_and_what_is_wrong():
     ("Công nhân quấn màng PE quanh pallet xếp thùng carton", ["stretch-pallet", "carton-rsc"]),
     ("Khay giấy trong hộp giấy giữ ba lọ kem", ["tray-paper", "box-tuck"]),
     ("Máy ảnh trên bàn", []),
+    ("Túi khí chèn hàng bằng giấy kraft giữa hai kiện hàng trong container", ["air-dunnage"]),
+    ("Túi khí chèn quanh lọ thủy tinh trong hộp", ["air-pillow"]),
+    ("Cận cảnh mép cắt của một đoạn băng dính vải", ["tape-cloth"]),
 ])
 def test_the_scene_itself_names_the_product_when_the_ai_is_down(scene, kinds):
     assert image_module.brief._named(scene) == kinds
@@ -355,8 +358,8 @@ def test_only_a_change_to_the_product_brings_its_construction():
 
 def test_every_group_of_products_has_a_photographers_look():
     brief = image_module.brief
-    assert {item["group"] for item in brief.structures().values()} == set(brief.looks())
-    assert all(look["light"] and look["camera"] and len(look["sets"]) >= 2 for look in brief.looks().values())
+    assert {item.get("look", item["group"]) for item in brief.structures().values()} | {"general"} == set(brief.looks())
+    assert all(look["light"] and look["camera"] for look in brief.looks().values())
 
 
 def test_the_look_brings_a_setting_only_when_the_scene_has_none():
@@ -367,4 +370,15 @@ def test_the_look_brings_a_setting_only_when_the_scene_has_none():
     assert light in bare and any(place in bare for place in brief.looks()["rigid"]["sets"])
     assert light in placed and "Setting:" not in placed
     assert bare == brief.new_picture(NoLlm(), "Hộp cứng nắp nam châm màu xanh rêu mở nắp")
-    assert "How it is photographed" not in brief.new_picture(NoLlm(), "Máy ảnh")
+    assert brief.looks()["general"]["light"] in brief.new_picture(NoLlm(), "Máy ảnh")
+
+
+def test_without_the_ai_the_picture_still_knows_what_it_illustrates():
+    prompt = image_module.brief.new_picture(NoLlm(), "Bốn chiếc xếp một hàng", caption="Bốn thùng carton mở nắp")
+    assert "Bốn thùng carton mở nắp" in prompt and image_module.brief.structures()["carton-rsc"]["build"] in prompt
+
+
+def test_an_article_about_something_else_gets_no_packaging():
+    brief = image_module.brief
+    assert "packaging company" not in brief.new_picture(NoLlm(), "Hai nhân viên cùng xem màn hình máy tính")
+    assert "packaging company" in brief.new_picture(NoLlm(), "Thùng carton trên bàn")

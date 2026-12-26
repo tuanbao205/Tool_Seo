@@ -52,12 +52,10 @@ def looks() -> dict[str, dict]:
 
 def _look(ids: list[str], scene: str) -> str:
     """The first product leads. The same scene always gets the same set, different scenes vary."""
-    group = next((structures()[id]["group"] for id in ids if id in structures()), None)
-    if group is None:
-        return ""
+    group = next((item.get("look", item["group"]) for item in map(structures().get, ids) if item), "general")
     look, words = looks()[group], f" {plain(scene)} "
     placed = any(f" {word} " in words for word in _PLACES)
-    setting = "" if placed else f" Setting: {look['sets'][crc32(scene.encode()) % len(look['sets'])]}."
+    setting = "" if placed or not look["sets"] else f" Setting: {look['sets'][crc32(scene.encode()) % len(look['sets'])]}."
     return (f"\n\nHow it is photographed, unless the scene asks for another view or light:{setting} "
             f"Light: {look['light']} Camera: {look['camera']}")
 
@@ -116,7 +114,8 @@ class ChangeBrief(Camel):
     structures: list[str] = Field(default_factory=list)
 
 
-def new_picture(llm: Llm, shot: str, about: str = "") -> str:
+def new_picture(llm: Llm, shot: str, about: str = "", caption: str = "") -> str:
+    """`caption`: what readers are told the picture shows; it stands in for the AI's reading of the article."""
     shot = shot.strip()
     try:
         wanted = llm.json_call("image-brief", load_prompt("image-photographer", task="image-brief"), [],
@@ -125,12 +124,18 @@ def new_picture(llm: Llm, shot: str, about: str = "") -> str:
     except LlmError:
         # The scene alone still makes a picture; that is better than none.
         log.warning("Không viết được yêu cầu chụp, dùng thẳng cảnh đã ghi", exc_info=True)
-        scene, kinds = shot, _named(shot)
-    return ("Create a photorealistic commercial photograph for a Vietnamese packaging company's website, "
-            "taken by an experienced packaging photographer.\n\n"
+        scene, kinds = shot, _named(shot) or _named(caption)
+        if caption.strip():
+            scene += (f"\n\nReaders must recognize this in the picture: {caption.strip()} "
+                      "Show it through the objects themselves, never as printed words.")
+    # Told of a packaging company, Muse puts boxes on every desk, also in an article about software.
+    use = ("a Vietnamese packaging company's website, taken by an experienced packaging photographer" if kinds else
+           "a Vietnamese business article, taken by an experienced editorial photographer. Show only what the scene names")
+    return (f"Create a photorealistic commercial photograph for {use}.\n\n"
             f"Scene: {scene}{_built(kinds)}{_look(kinds, scene)}\n\n"
-            "Composition: the product is the clear hero, standing firmly on the surface with generous calm space around it; "
-            "leave the upper right corner as plain background. "
+            "Composition: the main subject is the clear hero, standing firmly on the surface with generous calm space around it; "
+            "every product lies completely inside the frame unless the scene asks for a close-up; "
+            "the upper right corner stays plain, light, even background. "
             "If the scene asks for two details far apart on one product, step back and show the whole product.\n"
             f"Finish: {_LOOK}")
 

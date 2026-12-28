@@ -12,6 +12,7 @@ async function bootstrap() {
   const env = loadEnv(process.env);
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
   app.useBodyParser('json', { limit: '8mb' });
+  app.useBodyParser('raw', { type: 'application/octet-stream', limit: '4mb' });
   app.enableShutdownHooks();
   await app.listen(env.PORT);
 }

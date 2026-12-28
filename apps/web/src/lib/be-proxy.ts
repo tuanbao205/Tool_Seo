@@ -17,6 +17,8 @@ export type BeRequest = {
   search: string;
   body?: ArrayBuffer;
   contentType?: string | null;
+  imageMime?: string | null;
+  imagePrompt?: string | null;
   userEmail: string;
   /** Typed by the admin or the owner of the Claude account; the BE checks it. */
   adminPassword?: string | null;
@@ -73,6 +75,10 @@ export async function forwardToBe(input: BeRequest, env: BeEnv, fetchImpl: typeo
   }
   if (input.aiModels) headers.set(AI_MODELS_HEADER, input.aiModels);
   if (input.contentType) headers.set("content-type", input.contentType);
+  if (input.path.length === 2 && input.path[0] === "images" && input.path[1] === "import") {
+    if (input.imageMime) headers.set("x-image-mime", input.imageMime);
+    if (input.imagePrompt) headers.set("x-image-prompt", input.imagePrompt);
+  }
   if (env.CF_ACCESS_CLIENT_ID && env.CF_ACCESS_CLIENT_SECRET) {
     headers.set("CF-Access-Client-Id", env.CF_ACCESS_CLIENT_ID);
     headers.set("CF-Access-Client-Secret", env.CF_ACCESS_CLIENT_SECRET);

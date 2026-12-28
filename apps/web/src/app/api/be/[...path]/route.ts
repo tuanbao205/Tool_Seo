@@ -24,6 +24,8 @@ async function handle(request: NextRequest, context: RouteContext<"/api/be/[...p
       search: request.nextUrl.search,
       body: hasBody ? await request.arrayBuffer() : undefined,
       contentType: request.headers.get("content-type"),
+      imageMime: request.headers.get("x-image-mime"),
+      imagePrompt: request.headers.get("x-image-prompt"),
       userEmail,
       aiModels: request.headers.get(AI_MODELS_HEADER),
       adminPassword: request.headers.get("x-admin-password"),

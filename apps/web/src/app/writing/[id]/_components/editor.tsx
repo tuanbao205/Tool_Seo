@@ -39,10 +39,12 @@ function toolbarBottom(area: HTMLElement) {
   return area.querySelector(".reading-topbar")?.getBoundingClientRect().bottom ?? 0;
 }
 
-export function Editor({ articleId, linkedGroupId, incomingAnchor }: {
+export function Editor({ articleId, linkedGroupId, incomingAnchor, backHref, backLabel }: {
   articleId: number;
   linkedGroupId?: string;
   incomingAnchor?: ReadingAnchor | null;
+  backHref?: string;
+  backLabel?: string;
 }) {
   const router = useRouter();
   // Not window.location: on a client navigation the first render comes before the address changes.
@@ -246,7 +248,7 @@ export function Editor({ articleId, linkedGroupId, incomingAnchor }: {
     // The way back stays while loading or failed, so the user is never stranded.
     return (
       <section className="card flex flex-col gap-3">
-        <Link href="/writing" className="link self-start">Danh sách bài viết</Link>
+        <Link href={backHref ?? "/writing"} className="link self-start">{backLabel ?? "Danh sách bài viết"}</Link>
         {error ? (
           <>
             <h1 className="text-lg font-semibold">Không tải được bài viết #{articleId}</h1>
@@ -305,8 +307,8 @@ export function Editor({ articleId, linkedGroupId, incomingAnchor }: {
   return (
     <div ref={readingArea} className="reading-editor" data-toc={toc && !comparing} data-rail={rail} data-compact={readingWidth > 0 && readingWidth < 860}>
       <ArticleHeader detail={detail} comparison={comparison}
-        backHref={pipelineId ? `/pipeline/${encodeURIComponent(pipelineId)}` : `/writing/new?fromArticle=${articleId}`}
-        backLabel={pipelineId ? "Quay lại Quy trình SEO" : "Quay lại form nhập viết bài"}
+        backHref={backHref ?? (pipelineId ? `/pipeline/${encodeURIComponent(pipelineId)}` : `/writing/new?fromArticle=${articleId}`)}
+        backLabel={backLabel ?? (pipelineId ? "Quay lại Quy trình SEO" : "Quay lại form nhập viết bài")}
         mockDraft={group?.variants.some(({ articleId, mode }) => articleId === detail.id && mode === "mock")} view={view} notice={notice} progress={progress} writing={aiWriting} openView={openView} openChecks={() => openChecks(true)} openHistory={() => void afterSave(() => setHistory(true))} patch={patch} />
       <PresenceBar articleId={articleId} presence={presence} onFinished={() => {
         void callBe(ArticleDetailSchema, `writing/articles/${articleId}`).then((next) => {

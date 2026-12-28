@@ -45,7 +45,12 @@ export function WpPublish({ articleId, pack, images, sections, disabled }: Props
   const [sites, setSites] = useState<WpSite[]>([]);
   const [sitesLoaded, setSitesLoaded] = useState(false);
   const [selectedSiteId, setSelectedSiteId] = useState<string>("");
-  const [matches, setMatches] = useState<WpPublishMatches>({ byArticle: [], byKeyword: [] });
+  const [matches, setMatches] = useState<WpPublishMatches>({
+    byArticle: [],
+    byKeyword: [],
+    assignedSiteId: null,
+    campaignId: null,
+  });
 
   // Quick-add site form when no site exists yet
   const [quickName, setQuickName] = useState("");
@@ -88,6 +93,9 @@ export function WpPublish({ articleId, pack, images, sections, disabled }: Props
           if (prev && siteList.some((s) => s.id === prev)) return prev;
           if (matchData.byArticle[0] && siteList.some((s) => s.id === matchData.byArticle[0].siteId)) {
             return matchData.byArticle[0].siteId;
+          }
+          if (matchData.assignedSiteId && siteList.some((s) => s.id === matchData.assignedSiteId)) {
+            return matchData.assignedSiteId;
           }
           return siteList[0]?.id ?? "";
         });
@@ -297,6 +305,17 @@ export function WpPublish({ articleId, pack, images, sections, disabled }: Props
           <Link href="/wordpress" className="text-link">
             Quản lý website
           </Link>
+          {matches.campaignId && (
+            <>
+              <span className="text-line" aria-hidden="true">|</span>
+              <Link
+                href={`/writing/batches/campaigns/${encodeURIComponent(matches.campaignId)}`}
+                className="text-link"
+              >
+                Về chiến dịch
+              </Link>
+            </>
+          )}
         </div>
       </div>
 

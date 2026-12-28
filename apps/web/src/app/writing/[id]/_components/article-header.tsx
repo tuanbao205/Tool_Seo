@@ -74,6 +74,11 @@ export function ArticleHeader({ detail, comparison, mockDraft, view, notice, pro
               Quy trình SEO
             </Link>
           )}
+          {backHref.startsWith("/writing/batches/campaigns/") && (
+            <Link href={backHref} className="btn btn-sm whitespace-nowrap shrink-0">
+              Về chiến dịch
+            </Link>
+          )}
           <h1 className="reading-title" title={title}>{title}</h1>
           {(mockDraft || detail.mode === "mock" || detail.draft?.generationMode === "mock") && (
             <span className="badge badge-warn shrink-0" title="Bản nháp dùng dữ liệu giả">Giả lập</span>

@@ -157,7 +157,7 @@
     await attachImages(references);
     const baseAttachmentCount = pageState().attachments.length;
     const aspectRatio = request.size || "1:1";
-    const prompt = `Generate an image (aspect ratio ${aspectRatio}): ${request.prompt}`;
+    const prompt = `Generate an image (aspect ratio ${aspectRatio}). Keep Vietnamese product, material, packaging, and cultural terms in the user's scene in Vietnamese. Use concise English only for camera, lighting, composition, or depth-of-field directions when useful; do not translate the whole scene or repeat details in both languages. Scene: ${request.prompt}`;
     setPrompt(prompt);
     await clickSend();
     emitProgress(request.requestId, "generate", "Muse đang tạo ảnh…", 25);

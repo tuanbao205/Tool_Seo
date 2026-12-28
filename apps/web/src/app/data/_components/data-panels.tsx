@@ -108,7 +108,7 @@ function Metric({ label, value, loading, detail }: { label: string; value?: numb
   return (
     <div className="rounded-lg border bg-raised p-3">
       <dt className="text-xs text-muted">{label}</dt>
-      <dd className="font-semibold text-navy">
+      <dd className="font-semibold text-text">
         {loading ? <Spinner label="Đang tải" /> : typeof value === "number" ? value.toLocaleString("vi-VN") : value ?? "Chưa có dữ liệu"}
       </dd>
       {detail && <dd className="text-xs font-normal text-muted">{detail}</dd>}

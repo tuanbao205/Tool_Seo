@@ -187,7 +187,7 @@ function MetricCard({
   return (
     <Link href={href} className="card flex flex-col gap-1 transition hover:border-accent/50">
       <p className="text-sm text-muted">{label}</p>
-      <p className="text-2xl font-semibold tabular-nums text-navy">{value.toLocaleString("vi-VN")}</p>
+      <p className="text-2xl font-semibold tabular-nums text-text">{value.toLocaleString("vi-VN")}</p>
       <p className="text-xs text-muted">{detail}</p>
     </Link>
   );

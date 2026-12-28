@@ -229,6 +229,7 @@ export default function ImagesPage() {
           </details>
         )}
       </Card>
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.65fr)_minmax(18rem,1fr)]">
       <Card title="AI gợi ý cảnh ảnh">
         <div className="flex flex-col gap-3">
           <label className="flex flex-col gap-1.5 text-sm">
@@ -304,6 +305,7 @@ export default function ImagesPage() {
           </div>
         </form>
       </Card>
+      </div>
 
       {jobs.length > 0 && (
         <Card title="Tiến độ tạo ảnh">

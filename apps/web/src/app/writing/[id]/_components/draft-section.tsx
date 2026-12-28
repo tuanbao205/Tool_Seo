@@ -248,6 +248,7 @@ export function DraftSection(props: Props) {
 
   const words = text.split(/\s+/).filter(Boolean).length;
   const level = badge === "H3" ? "h3" : badge === "H2" ? "h2" : null;
+  const isIntro = badge === "Sapo";
   const Heading = level;
   return (
     <section
@@ -266,10 +267,10 @@ export function DraftSection(props: Props) {
           {unfinished && <span className="badge badge-danger">Chưa xong, hãy viết lại</span>}
         </header>
       ) : (
-        <p className="text-xs font-semibold tracking-wide text-muted">
-          Mở bài
-          {streaming && <span className="badge badge-warn progress-busy ml-2"><span className="spinner" aria-hidden="true" />Đang viết…</span>}
-          {unfinished && <span className="badge badge-danger ml-2">Chưa xong, hãy viết lại</span>}
+        <p className="flex flex-wrap items-center gap-2 text-xs font-semibold tracking-wide text-muted">
+          <span>{isIntro ? "Mở bài" : title}</span>
+          {streaming && <span className="badge badge-warn progress-busy"><span className="spinner" aria-hidden="true" />Đang viết…</span>}
+          {unfinished && <span className="badge badge-danger">Chưa xong, hãy viết lại</span>}
         </p>
       )}
       <div className={`absolute right-0 -top-8 z-10 flex items-center gap-1.5 rounded-lg border border-line bg-surface px-1.5 py-1 text-xs transition-opacity pointer-coarse:opacity-100 focus-within:opacity-100 group-hover:opacity-100 ${active || props.undo ? "opacity-100" : "opacity-0"}`}>
@@ -317,7 +318,7 @@ export function DraftSection(props: Props) {
           {!formatted && <MarkedText text={text} marks={marks} />}
           <textarea
             ref={textarea}
-            data-jump={Heading ? "section" : "intro"}
+            data-jump={isIntro ? "intro" : "section"}
             aria-label={`Nội dung: ${title}`}
             className={formatted ? "sr-only" : `${field} ${TEXT_BOX} relative block w-full border-transparent bg-transparent hover:border-line focus:border-accent [field-sizing:content]`}
             onFocus={() => setEditing(true)}

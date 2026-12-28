@@ -19,7 +19,7 @@ from writer.models import ArticleClosing, ExportPackage
 from writer.outline_service import OutlineService, blocking, current_outline
 from writer.outside import external_targets, is_allowed
 from writer.parts import INTRO
-from writer.reading import cited_sources, list_html, reading_of
+from writer.reading import cited_sources, is_conclusion, list_html, reading_of
 from writer.targeting import apply_skip_targets
 from writer.voice_cleanup import strip_invisible
 
@@ -30,6 +30,37 @@ _MARKDOWN = MarkdownIt("commonmark").enable("table")
 
 MAX_CLUSTER = 8
 _ANCHOR = re.compile(r'<a href="([^"]*)">')
+CONTACT_FORM_SHORTCODE = "[content_contact_form]"
+_NON_PRODUCT_TOPIC = re.compile(
+    r"^(?:mã|tiêu chuẩn|quy chuẩn|cách|hướng dẫn|kinh nghiệm|so sánh|phân biệt|kích thước|quy cách|định lượng|bảng|top\s+\d+|các loại|ưu nhược điểm|ứng dụng|tìm hiểu|giải thích|nguyên lý)\b"
+    r"|\b(?:fefco|là gì|nên chọn|bao nhiêu|ở đâu|như thế nào|có tốt không|khác nhau)\b",
+    re.IGNORECASE,
+)
+_PRINTABLE_PACKAGING = re.compile(r"^(?:hộp|thùng|túi giấy|túi|khay|bao bì)\b", re.IGNORECASE)
+_PACKAGING_SUPPLY = re.compile(
+    r"^(?:băng keo|băng dính|màng|xốp|giấy|cuộn|túi khí|thanh nẹp|dây đai|hạt chống ẩm|tấm carton|bìa carton)\b",
+    re.IGNORECASE,
+)
+
+
+def _contact_cta_html(focus_keyword: str) -> str:
+    """Câu mời liên hệ linh hoạt theo đúng loại từ khóa (hộp/túi sản xuất, vật tư đóng gói, hay bài kiến thức/tiêu chuẩn)."""
+    focus = " ".join(focus_keyword.split()).strip()
+    if focus and not _NON_PRODUCT_TOPIC.search(focus):
+        if _PACKAGING_SUPPLY.search(focus):
+            return (
+                f"<p>Quý khách có nhu cầu đặt mua {escape(focus)} số lượng lớn hoặc theo quy cách riêng "
+                "hãy liên hệ với Hupuna để được tư vấn chất liệu, kích thước và nhận báo giá chi tiết.</p>"
+            )
+        if _PRINTABLE_PACKAGING.search(focus):
+            return (
+                f"<p>Quý khách có nhu cầu đặt sản xuất và in {escape(focus)} theo yêu cầu "
+                "hãy liên hệ với Hupuna để được tư vấn quy cách, chất liệu, thiết kế và nhận báo giá chi tiết.</p>"
+            )
+    return (
+        "<p>Quý khách đang cần tư vấn lựa chọn giải pháp bao bì, đặt sản xuất thùng hộp hoặc in ấn theo yêu cầu "
+        "hãy liên hệ với Hupuna để được hỗ trợ quy cách, chất liệu và nhận báo giá chi tiết.</p>"
+    )
 
 
 def _clean(html: str, external: frozenset[str] = frozenset(), links: bool = True) -> str:
@@ -117,9 +148,12 @@ def to_html(draft: dict, faq: list[dict], links: list[dict] | None = None, image
         blocks.append(intro_html)
     if cover_figs:
         blocks.extend(cover_figs)
+    last_index = len(draft["sections"]) - 1
     for i, section in enumerate(draft["sections"]):
         level = section["level"]
-        parts_html = [f"<h{level}>{escape(section['heading'])}</h{level}>"]
+        # Các bài SEO top không đặt tiêu đề H2 cho đoạn kết cuối bài; giữ nội dung chốt mượt ở cuối thân bài.
+        omit_heading = i == last_index and level == 2 and is_conclusion(section["heading"])
+        parts_html = [] if omit_heading else [f"<h{level}>{escape(section['heading'])}</h{level}>"]
         if i in top_figs:
             parts_html.extend(top_figs[i])
         body_html = _clean(_MARKDOWN.render(text[i]), external)
@@ -128,6 +162,9 @@ def to_html(draft: dict, faq: list[dict], links: list[dict] | None = None, image
         if i in bottom_figs:
             parts_html.extend(bottom_figs[i])
         blocks.append("\n".join(parts_html))
+    if not any(CONTACT_FORM_SHORTCODE in block for block in blocks):
+        contact_cta = _contact_cta_html(str(draft.get("focusKeyword") or ""))
+        blocks.append(f"{contact_cta}\n<p>{CONTACT_FORM_SHORTCODE}</p>")
     answers = [f"<h3>{escape(f['question'])}</h3>\n" + _MARKDOWN.render(f["answer"]) for f in faq]
     faq_html = "<h2>Câu hỏi thường gặp</h2>\n" + "\n".join(answers) if answers else ""
     # Only invisible characters go here: rewording would move the saved link positions.

@@ -5,6 +5,6 @@ Người đọc đang tìm hiểu và cần hiểu đúng trước khi chọn.
 4. Ưu điểm và giới hạn trong dùng thực tế.
 5. Dùng để làm gì, khi nào không nên dùng.
 6. Cách chọn: tiêu chí kèm số hoặc ngưỡng.
-7. Kết luận.
+7. Đoạn kết bài ngắn (60–90 từ, chốt toàn bài và gợi ý bước tiếp theo, không xuất tiêu đề H2).
 Từ khóa hỏi nên chọn loại nào, có tốt không: đưa kết luận và tiêu chí lên đầu, rồi từng lựa chọn kèm ưu, nhược và hợp với ai.
 Từ khóa hỏi cần chuẩn bị gì trước khi đặt: phần chính là các thông số cần chốt (một H2, mỗi thông số một H3), kết bằng checklist.

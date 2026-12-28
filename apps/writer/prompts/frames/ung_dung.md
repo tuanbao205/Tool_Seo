@@ -5,4 +5,4 @@ Người đọc có một loại hàng cụ thể và cần bao bì hợp với 
 4. Chọn cỡ, độ dày và vật liệu chèn: có một ví dụ tính trọn vẹn cho một kiện hàng.
 5. Cách đóng gói loại hàng này.
 6. Lỗi hay gặp của ngành này và cách tránh.
-7. Kết luận.
+7. Đoạn kết bài ngắn (60–90 từ, chốt toàn bài và gợi ý bước tiếp theo, không xuất tiêu đề H2).

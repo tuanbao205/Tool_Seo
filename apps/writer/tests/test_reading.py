@@ -2,6 +2,7 @@
 
 from fakes import HEADERS, outline, section
 
+from writer.export_service import to_html
 from writer.factcheck import unsupported
 from writer.models import Outline
 from writer.outline_service import drop_faq_sections
@@ -40,8 +41,35 @@ def headings(article=ARTICLE, found=None, *sections):
 
 def test_an_outline_always_ends_with_a_conclusion_built_from_the_reading():
     last = headings(found=reading())[-1]
-    assert last.heading == "Kết luận: điều cần nhớ về mã fefco"
-    assert last.must_cover == ["Hàng thường dùng 0201"]
+    assert last.heading == "Đoạn kết bài"
+    assert last.target_words == 80
+    assert any("Hàng thường dùng 0201" in item for item in last.must_cover)
+
+
+def test_export_omits_h2_heading_for_closing_conclusion_section():
+    draft = {
+        "focusKeyword": "hộp giấy trụ tròn",
+        "intro": "Mở bài về mã FEFCO.",
+        "sections": [
+            {"heading": "Mã FEFCO là gì?", "level": 2, "text": "Giải thích mã FEFCO."},
+            {"heading": "Kết luận: điều cần nhớ về FEFCO", "level": 2, "text": "Chọn đúng mã FEFCO giúp đặt thùng chính xác ngay từ lần đầu."},
+        ],
+    }
+    body_html, _ = to_html(draft, [])
+    assert "<h2>Mã FEFCO là gì?</h2>" in body_html
+    assert "Kết luận: điều cần nhớ về FEFCO" not in body_html
+    assert "Chọn đúng mã FEFCO giúp đặt thùng chính xác ngay từ lần đầu." in body_html
+    assert "Quý khách có nhu cầu đặt sản xuất và in hộp giấy trụ tròn theo yêu cầu hãy liên hệ với Hupuna" in body_html
+    assert "<p>[content_contact_form]</p>" in body_html
+
+    knowledge_html, _ = to_html({"focusKeyword": "mã FEFCO", "intro": "Mở bài.", "sections": []}, [])
+    assert "tư vấn lựa chọn giải pháp bao bì" in knowledge_html
+    assert "in mã FEFCO" not in knowledge_html
+    assert "<p>[content_contact_form]</p>" in knowledge_html
+
+    supply_html, _ = to_html({"focusKeyword": "xốp nổ bọc hàng", "intro": "Mở bài.", "sections": []}, [])
+    assert "đặt mua xốp nổ bọc hàng số lượng lớn" in supply_html
+    assert "<p>[content_contact_form]</p>" in supply_html
 
 
 def test_the_planned_conclusion_is_kept_and_moved_last():
@@ -90,7 +118,7 @@ def test_reading_reaches_the_outline_the_draft_and_the_export(client, llm, be):
     llm.answers = [outline()]
     client.post(f"/writing/articles/{article}/outline/generate", headers=HEADERS)
     saved = client.get(f"/writing/articles/{article}", headers=HEADERS).json()
-    assert saved["outline"]["outline"]["sections"][-1]["heading"].startswith("Kết luận")
+    assert saved["outline"]["outline"]["sections"][-1]["heading"] == "Đoạn kết bài"
     assert any("bai_top_da_doc" in block for block in llm.asked[0][2])
 
     closing = client.get(f"/writing/articles/{article}/closing", headers=HEADERS).json()

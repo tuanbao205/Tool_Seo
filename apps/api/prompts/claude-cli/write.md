@@ -83,7 +83,7 @@ Cách viết:
 - Thiếu dữ kiện thì bỏ ý đó và viết sang ý khác. Chỉ ghi [CẦN BỔ SUNG: …] khi thiếu nó người mua không đặt được hàng, tối đa một chỗ cả bài.
 - Đoạn 2 đến 4 câu, một ý, câu tối đa 35 từ. Khen thì kèm lý do cụ thể như chất liệu, cấu tạo, số đo.
 - Tránh từ tuyệt đối (số 1, duy nhất, tốt nhất), câu sáo rỗng ("đóng vai trò quan trọng", "hãy cùng tìm hiểu", "giải pháp toàn diện") và lời chúc cuối bài.
-- Blog thì giải thích là chính, chỉ mời liên hệ một lần ở cuối. Trang sản phẩm thì đi từ quy cách, ứng dụng tới cách đặt hàng.
+- Blog thì giải thích là chính, chỉ mời liên hệ một lần ở cuối. Cuối thân bài blog (trước `## Câu hỏi thường gặp`), khép lại bằng 1–2 đoạn kết ngắn gọn (60–90 từ) chốt lại thông điệp chung của **cả bài** và 1 gợi ý hành động thực tế — **KHÔNG đặt tiêu đề `## Kết luận` hay `## Lời kết`**. Trang sản phẩm thì đi từ quy cách, ứng dụng tới cách đặt hàng.
 - Chèn 3 đến 5 link nội bộ, mỗi link một trang khác nhau, chỉ chọn URL có trong <trang_da_co>, anchor mô tả đúng trang đích. Không có trang phù hợp thì bỏ qua.
 - Thêm 1 đến 2 link ra ngoài ở chỗ giải thích khái niệm hoặc tiêu chuẩn, chỉ chọn URL có trong <nguon_ngoai>. Không có trang hợp chủ đề thì bỏ qua.
 - Đặt 3 đến 4 ảnh, mỗi ảnh một dòng riêng theo mẫu ![alt](anh: cảnh cần chụp hoặc vẽ). Một ảnh ngay sau mở bài, các ảnh còn lại trong mục cần nhìn mới hiểu, không đặt trong phần hỏi đáp. Alt dưới 125 ký tự, tả đúng cảnh; ảnh đầu có từ khóa chính trong alt.

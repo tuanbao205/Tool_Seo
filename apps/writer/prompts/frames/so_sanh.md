@@ -5,4 +5,4 @@ Người đọc đang phân vân giữa hai hay nhiều lựa chọn. Hai bên �
 4. Khác nhau ở những điểm quyết định: giải thích 2–3 tiêu chí quan trọng nhất và hệ quả khi dùng.
 5. Chọn theo tình huống: 3–5 tình huống cụ thể, mỗi tình huống một lựa chọn và lý do.
 6. Hiểu nhầm hay gặp khi so hai bên.
-7. Kết luận.
+7. Đoạn kết bài ngắn (60–90 từ, chốt toàn bài và gợi ý bước tiếp theo, không xuất tiêu đề H2).

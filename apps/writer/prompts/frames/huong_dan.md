@@ -5,4 +5,4 @@ Người đọc muốn tự làm được ngay sau khi đọc.
 4. Ví dụ làm trọn vẹn với số cụ thể.
 5. Lỗi hay gặp: dấu hiệu, nguyên nhân, cách sửa.
 6. Mẹo làm nhanh hoặc đỡ tốn.
-7. Kết luận.
+7. Đoạn kết bài ngắn (60–90 từ, chốt toàn bài và gợi ý bước tiếp theo, không xuất tiêu đề H2).

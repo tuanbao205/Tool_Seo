@@ -14,13 +14,13 @@ from writer.style import CUT_OFF
 TAG = "bai_top_da_doc"
 MAX_FACTS = 40
 MAX_SOURCES = 6
-CONCLUSION_WORDS = 110
+CONCLUSION_WORDS = 80
 FAQ_LEAST, FAQ_ENOUGH = 3, 5
 MARKET = re.compile(r"cagr|thị trường toàn cầu|quy mô thị trường|tỷ usd|triệu usd|tăng trưởng thị trường")
 HOW_TO = re.compile(r"\bcách\b|hướng dẫn|quy trình|\bbước\b|làm sao|làm thế nào|thao tác|trình tự")
 SELLER_QUESTION = re.compile(r"ở đâu|tối thiểu|bao nhiêu tiền|giá|chi phí")
 CITABLE = ("guide", "standard", "news")
-CONCLUSION_HEADINGS = ("ket luan", "loi ket", "tong ket", "tom lai")
+CONCLUSION_HEADINGS = ("ket luan", "loi ket", "tong ket", "tom lai", "doan ket")
 
 
 def reading_of(be, article: dict) -> dict | None:
@@ -75,27 +75,34 @@ def is_conclusion(heading: str) -> bool:
 
 
 def ensure_conclusion(outline: Outline, article: dict, reading: dict | None = None) -> None:
-    """Bài viết nào cũng khép lại bằng một mục kết luận; người duyệt vẫn sửa hoặc xóa được mục này."""
+    """Bài blog khép lại bằng một đoạn kết ngắn chốt cả bài (không xuất tiêu đề H2 khi đăng)."""
     if (article.get("page_type") or "blog") == "product" or not outline.sections:
         return
     endings = [s for s in outline.sections if s.level == 2 and is_conclusion(s.heading)]
     if endings:
         last = endings[-1]
+        last.target_words = min(last.target_words, 90)
         outline.sections = [*[s for s in outline.sections if s is not last], last]
         return
     wanted = (article.get("style") or {}).get("h2Count")
     if wanted and sum(s.level == 2 for s in outline.sections) >= wanted:
         return
     focus = article["focus_keyword"]
-    points = (reading or {}).get("synthesis", {}).get("conclusion") or [
-        f"Chốt lại lựa chọn hoặc cách làm phù hợp nhất về {focus} cho từng trường hợp đã nói trong bài",
-        "Việc người đọc nên làm tiếp theo và thông tin cần chuẩn bị sẵn",
+    reading_points = (reading or {}).get("synthesis", {}).get("conclusion") or []
+    takeaway = (
+        f"Chốt lại thông điệp chung của toàn bài về {focus} (gắn gọn với ý chính: {reading_points[0]})"
+        if reading_points
+        else f"Tổng kết ngắn gọn thông điệp cốt lõi của toàn bộ bài viết về {focus}, không sa vào chi tiết lẻ của một mục"
+    )
+    points = [
+        takeaway,
+        "Khép lại bằng 1 gợi ý hành động thực tế tiếp theo phù hợp với bước hiện tại của người đọc",
     ]
     extra = {"intent": outline.sections[-1].intent} if outline.sections[-1].intent else {}
     outline.sections.append(OutlineSection.model_validate({
-        "heading": f"Kết luận: điều cần nhớ về {focus}", "level": 2, "format": "doan",
-        "angle": f"Đọc xong thì nên quyết định và làm gì với {focus}?",
-        "mustCover": points[:4], "secondary": [], "targetWords": CONCLUSION_WORDS, **extra,
+        "heading": "Đoạn kết bài", "level": 2, "format": "doan",
+        "angle": f"Chốt lại toàn bộ bài viết về {focus} ngắn gọn (60–90 từ) và gợi ý bước tiếp theo.",
+        "mustCover": points, "secondary": [], "targetWords": CONCLUSION_WORDS, **extra,
     }))
 
 

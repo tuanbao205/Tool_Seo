@@ -6,5 +6,5 @@ Người đọc mở bài để tra, nên bài phải đủ mọi nhóm chứ kh
 5. Điều mà mã hay tiêu chuẩn này KHÔNG quy định, dạng bảng "có quy định / không quy định".
 6. Cách áp dụng: H3 cách chọn theo hàng; H3 ghi thông tin khi đặt làm, kèm bảng một phiếu đặt mẫu điền đủ, ghi rõ là ví dụ.
 7. Cách tra tài liệu gốc: các bước, tên tài liệu và tổ chức phát hành.
-8. Mục kết luận như thường lệ.
+8. Đoạn kết bài ngắn (60–90 từ, chốt toàn bài và gợi ý bước tiếp theo, không xuất tiêu đề H2).
 H3 cùng một H2 đặt tên cùng khuôn. Bảng tổng và mục từng nhóm không nói lại cùng một câu: bảng để tra nhanh, H3 để hiểu. "Độ dài cả bài" dưới 1.800 từ thì gộp phần 3 thành một bảng và bỏ H3 từng nhóm.

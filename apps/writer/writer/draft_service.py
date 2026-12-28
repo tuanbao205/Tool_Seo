@@ -29,7 +29,7 @@ from writer.llm import Llm, LlmError, LlmIncomplete
 from writer.images.ideas import suggest_ideas
 from writer.links import Target, _bare, deterministic_picks, strong_internal, page_name
 from writer.models import DraftLink, ReviewEdit, ReviewEdits
-from writer.reading import reading_facts, reading_of, reading_packet, reading_text
+from writer.reading import is_conclusion, reading_facts, reading_of, reading_packet, reading_text
 from writer.refine import apply_edits
 from writer.outline_service import current_outline, dump
 from writer.outside import add_outside_link, external_targets
@@ -218,10 +218,21 @@ def section_packet(doc: dict, index: int, written: Sequence[tuple[str, str]] = (
     sources = set((frozen or {}).get("evidenceIds") or []) if frozen is not None else set(s.get("sourceIds") or [])
     evidence = snapshot.get("evidence", []) if frozen is not None else doc.get("evidence", [])
     position = "đầu" if index == 0 else "cuối" if index == len(sections) - 1 else "giữa"
+    is_closing = index == len(sections) - 1 and s.get("level", 2) == 2 and is_conclusion(s["heading"])
     lines = [
         f"Viết mục: {s['heading']}",
         f"Vị trí trong bài: {position}",
         f"Mục này trả lời: {s.get('angle') or s.get('goal', '')}",
+        *(
+            [
+                "QUAN TRỌNG — Đây là ĐOẠN KẾT CHỐT TOÀN BÀI (khi xuất lên website sẽ KHÔNG có tiêu đề H2):",
+                "- Chỉ viết ngắn gọn 60–90 từ (1 đến 2 đoạn ngắn, tổng 3–5 câu), tuyệt đối không viết dài lan man.",
+                "- Chốt lại bức tranh tổng thể và giá trị cốt lõi của CẢ BÀI dựa trên các mục đã viết phía trên, KHÔNG chỉ tóm riêng một mục lẻ hay liệt kê lại hàng loạt mã/thông số chi tiết.",
+                "- Nhắc từ khóa chính tự nhiên 1 lần và khép lại bằng 1 gợi ý hành động thực tế cho người đọc (không mở bằng 'Tóm lại', 'Kết luận lại', 'Hy vọng bài viết...', không lời chúc).",
+            ]
+            if is_closing
+            else []
+        ),
         *([f"Ngay sau là các mục con H3 ({'; '.join(children)}): chỉ viết đúng một đoạn dẫn 40–80 từ trả lời chung "
            "cho heading và nói các mục con khác nhau ở điểm nào; không viết trước nội dung của chúng, "
            "không dùng bảng hay danh sách trừ khi có dòng dạng trình bày."] if children else []),
@@ -247,7 +258,11 @@ def section_packet(doc: dict, index: int, written: Sequence[tuple[str, str]] = (
         f"Độ dài: khoảng {s['targetWords']} từ, nhiều nhất {round(s['targetWords'] * 1.2)} từ",
         f"Thông tin còn thiếu (bỏ qua, không nhắc; chỉ ghi [CẦN BỔ SUNG: <gì>] khi thiếu nó thì không trả lời được heading): {'; '.join(s.get('needsData') or []) or '(không có)'}",
         *seen,
-        f"Các mục khác đã lo, không viết lại{where}:",
+        (
+            f"Các mục đã có trong bài để chốt lại bức tranh chung (không lặp chi tiết lẻ){where}:"
+            if is_closing
+            else f"Các mục khác đã lo, không viết lại{where}:"
+        ),
         *others,
     ]
     return tagged("du_lieu", "\n".join(lines))

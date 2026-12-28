@@ -823,8 +823,15 @@ export const DraftEditor = memo(function DraftEditor({ detail, comparison, autoS
   const fixAll = () => runFixStream(`${base}/draft/fix`, { ruleId: null, quote: null, expectedVersionId: detail.draftVersionId }, "fix");
   const dropMissing = () => runFixStream(`${base}/draft/drop-missing`, { quote: null }, "drop");
 
-  function part(index: number) {
+const CONCLUSION_PREFIXES = ["ket luan", "loi ket", "tong ket", "tom lai", "doan ket"];
+function isConclusionHeading(heading: string): boolean {
+  const plain = heading.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase().trim().replace(/\s+/g, " ");
+  return CONCLUSION_PREFIXES.some((prefix) => plain.startsWith(prefix));
+}
+
+function part(index: number) {
     const section = index === INTRO ? null : sections[index];
+    const isClosing = Boolean(section && index === sections.length - 1 && section.level === 2 && isConclusionHeading(section.heading));
     const livePart = live[index];
     const docText = index === INTRO ? (doc?.draft.intro ?? "") : (section?.text ?? "");
     const text = drafting ? (edited[index] ?? (livePart ? livePart.text : docText)) : docText;
@@ -832,8 +839,8 @@ export const DraftEditor = memo(function DraftEditor({ detail, comparison, autoS
       <Fragment key={index}>
         {fillOffer?.index === index && fillPrompt}
         <DraftSection
-          title={section ? section.heading : "Sapo (mở bài)"}
-          badge={section ? `H${section.level}` : "Sapo"}
+          title={section ? (isClosing ? "Đoạn kết bài" : section.heading) : "Sapo (mở bài)"}
+          badge={section ? (isClosing ? "Kết bài · không xuất H2" : `H${section.level}`) : "Sapo"}
           text={text.replace(/\r\n?/g, "\n")}
           incomplete={doc?.incomplete.includes(index) ?? false}
           live={livePart}

@@ -17,25 +17,18 @@ export function NewWritingWorkspace() {
   const activeClaude = Boolean(params.get("claude"));
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-4">
       {!activeClaude && (
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <SlidingTabs
-            className="w-full sm:max-w-md"
-            label="Cách bắt đầu bài viết"
-            value={mode}
-            onChange={setMode}
-            tabs={[
-              { id: "auto", label: "Tạo bài tự động" },
-              { id: "outline", label: "Từ Dàn ý / Outline & Prompt" },
-            ]}
-          />
-          <p className="text-xs text-muted">
-            {mode === "auto"
-              ? "Tool tự phân tích, lập dàn ý rồi viết bài từ từ khóa."
-              : "Dán sẵn dàn ý, Prompt viết riêng và tài liệu tìm ngoài — bỏ qua bước lập dàn ý."}
-          </p>
-        </div>
+        <SlidingTabs
+          className="w-full sm:max-w-md"
+          label="Cách bắt đầu bài viết"
+          value={mode}
+          onChange={setMode}
+          tabs={[
+            { id: "auto", label: "Tạo bài tự động" },
+            { id: "outline", label: "Từ Dàn ý / Outline & Prompt" },
+          ]}
+        />
       )}
 
       {mode === "outline" && !activeClaude ? <FromOutlineForm /> : <NewArticle />}

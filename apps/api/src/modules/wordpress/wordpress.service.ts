@@ -7,14 +7,23 @@ import {
   type OnModuleInit,
 } from '@nestjs/common';
 import {
+  CheckWpKeywordsResponseSchema,
+  WpCampaignPageSchema,
+  WpCampaignSchema,
   WpPublishMatchesSchema,
   WpPublishPageSchema,
   WpPublishRecordSchema,
   WpSiteSchema,
+  type CheckWpKeywords,
+  type CheckWpKeywordsResponse,
+  type CreateWpCampaign,
   type CreateWpSite,
   type RecordWpPublish,
   type SyncWpPublishStatus,
+  type UpdateWpCampaign,
   type UpdateWpSite,
+  type WpCampaign,
+  type WpCampaignPage,
   type WpPostStatus,
   type WpPublishMatches,
   type WpPublishPage,
@@ -30,6 +39,7 @@ type WpPublishDoc = {
   _id: string;
   focusKeywordNorm: string;
 } & Omit<WpPublishRecord, 'id'>;
+type WpCampaignDoc = { _id: string } & Omit<WpCampaign, 'id'>;
 
 /** Strips paths, `/wp-admin`, and trailing slashes into a clean HTTPS origin. */
 export function normalizeWpOrigin(raw: string): string {
@@ -73,14 +83,25 @@ function toPublishDto(doc: WpPublishDoc): WpPublishRecord {
   return WpPublishRecordSchema.parse({ id: _id, ...rest });
 }
 
+function toCampaignDto(doc: WpCampaignDoc): WpCampaign {
+  const { _id, ...rest } = doc;
+  return WpCampaignSchema.parse({ id: _id, ...rest });
+}
+
 @Injectable()
 export class WordpressService implements OnModuleInit {
   private readonly sites: Collection<WpSiteDoc>;
   private readonly publishes: Collection<WpPublishDoc>;
+  private readonly campaigns: Collection<WpCampaignDoc>;
+  private readonly writerArticles: Collection<{ _id: number; campaign_only?: boolean }>;
 
   constructor(@Inject(MONGO) db: Db) {
     this.sites = db.collection<WpSiteDoc>('wp_sites');
     this.publishes = db.collection<WpPublishDoc>('wp_publishes');
+    this.campaigns = db.collection<WpCampaignDoc>('wp_campaigns');
+    this.writerArticles = db.collection<{ _id: number; campaign_only?: boolean }>(
+      'writer_articles',
+    );
   }
 
   async onModuleInit(): Promise<void> {
@@ -92,6 +113,8 @@ export class WordpressService implements OnModuleInit {
       this.publishes.createIndex({ articleId: 1, updatedAt: -1 }),
       this.publishes.createIndex({ focusKeywordNorm: 1 }),
       this.publishes.createIndex({ siteId: 1, wpPostId: 1 }, { unique: true }),
+      this.campaigns.createIndex({ updatedAt: -1 }),
+      this.campaigns.createIndex({ 'items.articleId': 1 }),
     ]).catch(() => undefined);
   }
 
@@ -275,7 +298,7 @@ export class WordpressService implements OnModuleInit {
     keyword?: string,
   ): Promise<WpPublishMatches> {
     const norm = keyword ? normalizeKeywordKey(keyword) : '';
-    const [byArticleDocs, byKeywordDocs] = await Promise.all([
+    const [byArticleDocs, byKeywordDocs, campaignDoc] = await Promise.all([
       this.publishes.find({ articleId }).sort({ updatedAt: -1 }).toArray(),
       norm
         ? this.publishes
@@ -288,11 +311,49 @@ export class WordpressService implements OnModuleInit {
             .limit(20)
             .toArray()
         : Promise.resolve([] as WpPublishDoc[]),
+      this.campaigns
+        .find({ 'items.articleId': articleId })
+        .sort({ updatedAt: -1 })
+        .limit(1)
+        .next(),
     ]);
+    const matchedItem = campaignDoc?.items.find(
+      (item) => item.articleId === articleId,
+    );
     return WpPublishMatchesSchema.parse({
       byArticle: byArticleDocs.map(toPublishDto),
       byKeyword: byKeywordDocs.map(toPublishDto),
+      assignedSiteId: matchedItem?.targetSiteId ?? null,
+      campaignId: campaignDoc?._id ?? null,
     });
+  }
+
+  async checkKeywords(body: CheckWpKeywords): Promise<CheckWpKeywordsResponse> {
+    const pairs = body.keywords.map((kw) => ({
+      raw: kw,
+      norm: normalizeKeywordKey(kw),
+    }));
+    const norms = [...new Set(pairs.map((p) => p.norm).filter(Boolean))];
+    const docs = norms.length
+      ? await this.publishes
+          .find({
+            focusKeywordNorm: { $in: norms },
+            wpStatus: { $nin: ['trash', 'deleted'] },
+          })
+          .sort({ updatedAt: -1 })
+          .toArray()
+      : [];
+    const byNorm = new Map<string, WpPublishRecord[]>();
+    for (const doc of docs) {
+      const list = byNorm.get(doc.focusKeywordNorm) ?? [];
+      list.push(toPublishDto(doc));
+      byNorm.set(doc.focusKeywordNorm, list);
+    }
+    const matches: Record<string, WpPublishRecord[]> = {};
+    for (const { raw, norm } of pairs) {
+      matches[raw] = byNorm.get(norm) ?? [];
+    }
+    return CheckWpKeywordsResponseSchema.parse({ matches });
   }
 
   async recordPublish(
@@ -405,6 +466,103 @@ export class WordpressService implements OnModuleInit {
     const res = await this.publishes.deleteOne({ _id: id });
     if (res.deletedCount === 0) {
       throw new NotFoundException(`Không tìm thấy bản ghi đẩy bài ${id}`);
+    }
+    return { deleted: true, id };
+  }
+
+  async listCampaigns(params: {
+    limit: number;
+    offset: number;
+    q?: string;
+  }): Promise<WpCampaignPage> {
+    const filter: Filter<WpCampaignDoc> = {};
+    const trimmed = params.q?.trim();
+    if (trimmed) {
+      const rx = { $regex: escapeRegex(trimmed), $options: 'i' };
+      filter.$or = [
+        { name: rx },
+        { mainKeyword: rx },
+        { 'items.keyword': rx },
+      ];
+    }
+    const [docs, total] = await Promise.all([
+      this.campaigns
+        .find(filter)
+        .sort({ updatedAt: -1 })
+        .skip(params.offset)
+        .limit(params.limit)
+        .toArray(),
+      this.campaigns.countDocuments(filter),
+    ]);
+    return WpCampaignPageSchema.parse({
+      items: docs.map(toCampaignDto),
+      total,
+      limit: params.limit,
+      offset: params.offset,
+    });
+  }
+
+  async getCampaign(id: string): Promise<WpCampaign> {
+    const doc = await this.campaigns.findOne({ _id: id });
+    if (!doc) {
+      throw new NotFoundException(`Không tìm thấy chiến dịch ${id}`);
+    }
+    return toCampaignDto(doc);
+  }
+
+  async createCampaign(
+    body: CreateWpCampaign,
+    user: string,
+  ): Promise<WpCampaign> {
+    const now = new Date().toISOString();
+    const doc: WpCampaignDoc = {
+      _id: `wpc_${randomUUID().replace(/-/g, '').slice(0, 12)}`,
+      name: body.name,
+      mainKeyword: body.mainKeyword,
+      groupId: body.groupId,
+      targetWords: body.targetWords,
+      tone: body.tone,
+      facts: body.facts,
+      items: body.items,
+      createdBy: user,
+      createdAt: now,
+      updatedAt: now,
+    };
+    await this.campaigns.insertOne(doc);
+    const articleIds = body.items
+      .map((i) => i.articleId)
+      .filter((id): id is number => typeof id === 'number' && id > 0);
+    if (articleIds.length > 0) {
+      await this.writerArticles
+        .updateMany(
+          { _id: { $in: articleIds } },
+          { $set: { campaign_only: true } },
+        )
+        .catch(() => undefined);
+    }
+    return toCampaignDto(doc);
+  }
+
+  async updateCampaign(id: string, body: UpdateWpCampaign): Promise<WpCampaign> {
+    const existing = await this.campaigns.findOne({ _id: id });
+    if (!existing) {
+      throw new NotFoundException(`Không tìm thấy chiến dịch ${id}`);
+    }
+    const patch: Partial<WpCampaignDoc> = {
+      updatedAt: new Date().toISOString(),
+    };
+    if (body.name !== undefined) patch.name = body.name;
+    if (body.items !== undefined) patch.items = body.items;
+    await this.campaigns.updateOne({ _id: id }, { $set: patch });
+    const updated = await this.campaigns.findOne({ _id: id });
+    if (!updated) throw new NotFoundException(`Không tìm thấy chiến dịch ${id}`);
+    return toCampaignDto(updated);
+  }
+
+  async removeCampaign(id: string): Promise<{ deleted: true; id: string }> {
+    const res = await this.campaigns.deleteOne({ _id: id });
+    if (res.deletedCount === 0) {
+      throw new NotFoundException(`Không tìm thấy chiến dịch ${id}`);
     }
     return { deleted: true, id };
   }

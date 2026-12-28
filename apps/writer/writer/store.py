@@ -15,7 +15,7 @@ RUN_SILENT = timedelta(seconds=90)
 ARTICLE_DEFAULTS = {
     "focus_keyword": None, "secondary": [], "questions": [], "group_id": None, "intent": "commercial",
     "intents": [], "intent_layout": "blocks", "page_type": "blog", "source_url": None, "source_json": None,
-    "research_mode": False, "notes": "", "facts": "", "research": None, "competitor_run_id": None,
+    "research_mode": False, "campaign_only": False, "notes": "", "facts": "", "research": None, "competitor_run_id": None,
     "custom_prompt": "", "custom_prompt_mode": "blend", "custom_research": "",
     "product_ids": None,
     "status": "new", "outline_version_id": None, "draft_version_id": None, "approved_version_id": None,
@@ -179,13 +179,18 @@ class Store:
         return _article(doc) if doc else None
 
     def list_articles(self, q: str | None, status: str | None) -> list[dict]:
-        docs = self.articles.find({"status": status} if status else {}).sort([("updated_at", DESCENDING), ("_id", DESCENDING)])
+        query: dict = {"campaign_only": {"$ne": True}}
+        if status:
+            query["status"] = status
+        docs = self.articles.find(query).sort([("updated_at", DESCENDING), ("_id", DESCENDING)])
         # A MongoDB regex does not fold Vietnamese letters reliably, so the filter is done here.
         wanted = (q or "").strip().casefold()
         return [a for a in map(_article, docs) if not wanted or wanted in a["focus_keyword"].casefold()]
 
     def list_articles_page(self, q: str | None, status: str | None, limit: int, offset: int) -> tuple[list[dict], int]:
-        query = {"status": status} if status else {}
+        query: dict = {"campaign_only": {"$ne": True}}
+        if status:
+            query["status"] = status
         sort = [("updated_at", DESCENDING), ("_id", DESCENDING)]
         wanted = (q or "").strip().casefold()
         if not wanted:

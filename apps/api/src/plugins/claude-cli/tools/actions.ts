@@ -13,10 +13,12 @@ import {
   CandidateListQuerySchema,
   ClusterEditSchema,
   CompanyInfoSchema,
+  CheckWpKeywordsSchema,
   CreateCompetitorRunSchema,
   CreateDirectCompetitorRunSchema,
   CreatePipelineSchema,
   CreateRunSchema,
+  CreateWpCampaignSchema,
   CreateWpSiteSchema,
   DraftDocSchema,
   DraftLinkSchema,
@@ -39,6 +41,7 @@ import {
   UpdateReferenceOutlineOptionSchema,
   UpdateRuleOverrideSchema,
   UpdateSemanticKeywordsSchema,
+  UpdateWpCampaignSchema,
   UpdateWpSiteSchema,
   WpPostStatusSchema,
   WritingBatchCreateSchema,
@@ -1535,6 +1538,46 @@ export const ACTION_GROUPS: ActionGroup[] = [
         risk: 'danger',
         route: ['DELETE', '/wordpress/publishes/{id:text}'],
       },
+      {
+        id: 'wordpress_publishes_check_keywords',
+        title: 'Kiểm tra danh sách từ khóa đã đẩy lên website nào chưa',
+        risk: 'read',
+        route: ['POST', '/wordpress/publishes/check-keywords'],
+        body: CheckWpKeywordsSchema,
+      },
+      {
+        id: 'wordpress_campaigns_list',
+        title: 'Xem danh sách chiến dịch phủ từ khóa đa site',
+        risk: 'read',
+        route: ['GET', '/wordpress/campaigns'],
+        query: { ...page, q: search },
+      },
+      {
+        id: 'wordpress_campaigns_get',
+        title: 'Xem chi tiết một chiến dịch phủ từ khóa đa site',
+        risk: 'read',
+        route: ['GET', '/wordpress/campaigns/{id:text}'],
+      },
+      {
+        id: 'wordpress_campaigns_create',
+        title: 'Tạo chiến dịch phủ từ khóa đa site',
+        risk: 'write',
+        route: ['POST', '/wordpress/campaigns'],
+        body: CreateWpCampaignSchema,
+      },
+      {
+        id: 'wordpress_campaigns_update',
+        title: 'Cập nhật chiến dịch phủ từ khóa đa site',
+        risk: 'write',
+        route: ['PATCH', '/wordpress/campaigns/{id:text}'],
+        body: UpdateWpCampaignSchema,
+      },
+      {
+        id: 'wordpress_campaigns_delete',
+        title: 'Xóa một chiến dịch phủ từ khóa đa site',
+        risk: 'danger',
+        route: ['DELETE', '/wordpress/campaigns/{id:text}'],
+      },
     ],
   },
   {
@@ -1600,6 +1643,8 @@ export const NOT_OFFERED: Record<string, string> = {
     'Claude dùng articles_save_written, có kiểm tra link',
   'POST /writing/articles/from-outline':
     'Trang web tạo bài từ dàn ý, prompt và tài liệu người dùng dán sẵn',
+  'POST /writing/articles/suggest-subkeywords':
+    'Trang web lấy gợi ý từ khóa phụ từ Google Suggest và AI chia góc viết độc lập',
   'POST /writing/templates/sheets/generate':
     'Nhờ AI khác soạn nháp, Claude tự làm được',
   'POST /writing/articles/{}/outline/ai-edit':

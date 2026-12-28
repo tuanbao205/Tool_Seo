@@ -461,6 +461,7 @@ class ArticleCreate(Camel):
     page_type: PageType = "blog"
     source_url: str | None = None
     research_mode: bool = False
+    campaign_only: bool = False
     notes: str = ""
     """facts: "Thông tin của Hupuna cho bài này", the only source for level-3 facts."""
     facts: str = Field(default="", max_length=2000)
@@ -495,7 +496,8 @@ class ArticleSeries(Camel):
 
 class ArticleMany(Camel):
     """The body of POST /writing/articles/many: one form per keyword, each written whole."""
-    articles: list[ArticleCreate] = Field(min_length=1, max_length=10)
+    articles: list[ArticleCreate] = Field(min_length=1, max_length=15)
+    ai_model: AiModelSelection | None = None
 
 
 class ArticleFacts(Camel):

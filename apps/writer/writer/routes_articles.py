@@ -37,6 +37,7 @@ from writer.models import (
 from writer.outside import add_outside_link, external_targets
 from writer.outline_service import OutlineService, dump
 from writer.series_service import angle_note, plan_angles, write_whole
+from writer.subkeywords_service import suggest_subkeywords
 from writer.rename_keyword import rename_keyword
 from writer.site_products import select_products
 from writer.presence import Visit
@@ -60,6 +61,14 @@ class BacklinkRequest(Camel):
 
 class BatchOutlineSource(Camel):
     outline_version_id: int = Field(gt=0)
+
+
+class SuggestSubKeywordsRequest(Camel):
+    main_keyword: str = Field(min_length=1, max_length=200)
+    existing_keywords: list[str] = Field(default_factory=list, max_length=50)
+    count: int = Field(default=8, ge=3, le=15)
+    page_type: Literal["blog", "product", "mixed"] = "mixed"
+    ai_model: AiModelSelection | None = None
 
 
 class ArticleFromOutline(Camel):
@@ -228,7 +237,7 @@ def _create(request: Request, body: ArticleCreate, user: str) -> int:
         "idea_links": links,
         "focus_keyword": focus, "secondary": _lines(body.secondary_keywords), "questions": _lines(body.questions),
         "group_id": body.group_id, "intent": body.intent, "intents": body.intents or [body.intent],
-        "intent_layout": body.intent_layout, "page_type": body.page_type, "research_mode": body.research_mode, "notes": body.notes.strip(),
+        "intent_layout": body.intent_layout, "page_type": body.page_type, "research_mode": body.research_mode, "campaign_only": body.campaign_only, "notes": body.notes.strip(),
         "facts": body.facts.strip(), "competitor_run_id": body.competitor_run_id,
         "source_url": body.source_url if body.page_type == "rewrite" else None,
         "style": dump(body.style),
@@ -246,19 +255,49 @@ def create(request: Request, body: ArticleCreate, user: str = User) -> ArticleDe
     return views.detail(store, article_id, similar)
 
 
-def _write_in_background(request: Request, form: ArticleCreate, user: str) -> int:
+def _write_in_background(
+    request: Request,
+    form: ArticleCreate,
+    user: str,
+    ai_model: AiModelSelection | None = None,
+) -> int:
     s = request.app.state
     drafts = EditService(s.store, s.be, s.llm, s.settings.writer_concurrency, s.settings.knowledge_dir,
                          cluster=s.settings.writer_cluster, refine=s.settings.writer_refine, external_links=s.settings.external_links, site_url=s.settings.site_url)
     article_id = _create(request, form, user)
-    start_run(s.store, article_id, write_whole(
+    events = write_whole(
         _outlines(request).generate(article_id, user),
         lambda: drafts.approve_outline(article_id),
         lambda: drafts.generate(article_id, user),
         s.series_turn,
         lambda: _outlines(request).fix(article_id, user),
-    ))
+    )
+    if ai_model:
+        events = stream_with_model(ai_model.provider_id, ai_model.model, events)
+    start_run(s.store, article_id, events)
     return article_id
+
+
+@router.post("/suggest-subkeywords")
+def suggest_subkeywords_route(request: Request, body: SuggestSubKeywordsRequest, user: str = User) -> dict:
+    """Suggests distinct sub-keywords with independent angles from Google Suggest VN + AI."""
+    s = request.app.state
+    main_keyword = " ".join(body.main_keyword.split())
+    if not main_keyword:
+        raise ApiError(400, "BAD_REQUEST", "Nhập từ khóa chính")
+    ai_model = body.ai_model
+    try:
+        with use_model(ai_model.provider_id if ai_model else None, ai_model.model if ai_model else None):
+            return suggest_subkeywords(
+                s.be,
+                s.llm,
+                main_keyword,
+                existing_keywords=body.existing_keywords,
+                count=body.count,
+                page_type=body.page_type,
+            )
+    except LlmError as error:
+        raise ApiError(502, "AI_FAILED", str(error)) from None
 
 
 @router.post("/many")
@@ -271,7 +310,7 @@ def create_many(request: Request, body: ArticleMany, user: str = User) -> dict:
         raise ApiError(400, "BAD_REQUEST", "Nhập từ khóa chính")
     if any(form.page_type == "rewrite" for form in body.articles):
         raise ApiError(400, "BAD_REQUEST", "Viết lại bài cũ chỉ tạo được từng bài")
-    return {"articles": [{"id": _write_in_background(request, form, user), "keyword": keyword}
+    return {"articles": [{"id": _write_in_background(request, form, user, body.ai_model), "keyword": keyword}
                          for form, keyword in zip(body.articles, keywords)]}
 
 

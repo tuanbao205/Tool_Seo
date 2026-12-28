@@ -128,5 +128,108 @@ export type WpPublishPage = z.infer<typeof WpPublishPageSchema>;
 export const WpPublishMatchesSchema = z.object({
   byArticle: z.array(WpPublishRecordSchema),
   byKeyword: z.array(WpPublishRecordSchema),
+  assignedSiteId: z.string().nullable().default(null),
+  campaignId: z.string().nullable().default(null),
 });
 export type WpPublishMatches = z.infer<typeof WpPublishMatchesSchema>;
+
+export const CheckWpKeywordsSchema = z.object({
+  keywords: z.array(z.string().trim().min(1).max(200)).min(1).max(30),
+});
+export type CheckWpKeywords = z.infer<typeof CheckWpKeywordsSchema>;
+
+export const CheckWpKeywordsResponseSchema = z.object({
+  matches: z.record(z.string(), z.array(WpPublishRecordSchema)),
+});
+export type CheckWpKeywordsResponse = z.infer<typeof CheckWpKeywordsResponseSchema>;
+
+export const WpCampaignPageTypeSchema = z.enum(["blog", "product"]);
+export type WpCampaignPageType = z.infer<typeof WpCampaignPageTypeSchema>;
+
+export const WpCampaignIntentSchema = z.enum([
+  "informational",
+  "commercial",
+  "transactional",
+  "navigational",
+]);
+export type WpCampaignIntent = z.infer<typeof WpCampaignIntentSchema>;
+
+export const WpCampaignToneSchema = z.enum([
+  "tu_van",
+  "chuyen_gia",
+  "than_thien",
+  "thuyet_phuc",
+]);
+export type WpCampaignTone = z.infer<typeof WpCampaignToneSchema>;
+
+export const WpCampaignSourceSchema = z.enum(["google", "ai", "manual"]);
+export type WpCampaignSource = z.infer<typeof WpCampaignSourceSchema>;
+
+export const WpCampaignItemSchema = z.object({
+  id: z.string().min(1).max(60),
+  keyword: z.string().trim().min(1).max(200),
+  angle: z.string().trim().max(300).default(""),
+  pageType: WpCampaignPageTypeSchema.default("blog"),
+  intent: WpCampaignIntentSchema.default("informational"),
+  source: WpCampaignSourceSchema.default("manual"),
+  targetSiteId: z.string().nullable().default(null),
+  articleId: z.number().int().positive().nullable().default(null),
+  wpPublishId: z.string().nullable().default(null),
+});
+export type WpCampaignItem = z.infer<typeof WpCampaignItemSchema>;
+
+export const WpCampaignSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  mainKeyword: z.string(),
+  groupId: z.number().int().min(0).default(0),
+  targetWords: z.number().int().min(500).max(4000).default(1200),
+  tone: WpCampaignToneSchema.default("tu_van"),
+  facts: z.string().default(""),
+  items: z.array(WpCampaignItemSchema),
+  createdBy: z.string().default(""),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+export type WpCampaign = z.infer<typeof WpCampaignSchema>;
+
+export const CreateWpCampaignSchema = z.object({
+  name: z.string().trim().min(1, "Hãy nhập tên chiến dịch").max(160),
+  mainKeyword: z.string().trim().min(1, "Hãy nhập từ khóa chính").max(200),
+  groupId: z.number().int().min(0).default(0),
+  targetWords: z.number().int().min(500).max(4000).default(1200),
+  tone: WpCampaignToneSchema.default("tu_van"),
+  facts: z.string().trim().max(2000).default(""),
+  items: z.array(WpCampaignItemSchema).min(1, "Chiến dịch cần ít nhất 1 từ khóa phụ").max(15),
+});
+export type CreateWpCampaign = z.infer<typeof CreateWpCampaignSchema>;
+
+export const UpdateWpCampaignSchema = z.object({
+  name: z.string().trim().min(1).max(160).optional(),
+  items: z.array(WpCampaignItemSchema).min(1).max(15).optional(),
+});
+export type UpdateWpCampaign = z.infer<typeof UpdateWpCampaignSchema>;
+
+export const WpCampaignPageSchema = z.object({
+  items: z.array(WpCampaignSchema),
+  total: z.number().int().min(0),
+  limit: z.number().int().positive(),
+  offset: z.number().int().min(0),
+});
+export type WpCampaignPage = z.infer<typeof WpCampaignPageSchema>;
+
+export const SubKeywordSuggestionSchema = z.object({
+  keyword: z.string().min(1),
+  angle: z.string().default(""),
+  pageType: WpCampaignPageTypeSchema.default("blog"),
+  intent: WpCampaignIntentSchema.default("informational"),
+  source: z.enum(["google", "ai"]).default("google"),
+});
+export type SubKeywordSuggestion = z.infer<typeof SubKeywordSuggestionSchema>;
+
+export const SuggestSubKeywordsResponseSchema = z.object({
+  mainKeyword: z.string(),
+  googleCount: z.number().int().min(0),
+  items: z.array(SubKeywordSuggestionSchema),
+});
+export type SuggestSubKeywordsResponse = z.infer<typeof SuggestSubKeywordsResponseSchema>;

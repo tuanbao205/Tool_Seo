@@ -10,9 +10,12 @@ import {
   Query,
 } from '@nestjs/common';
 import {
+  CheckWpKeywordsSchema,
+  CreateWpCampaignSchema,
   CreateWpSiteSchema,
   RecordWpPublishSchema,
   SyncWpPublishStatusSchema,
+  UpdateWpCampaignSchema,
   UpdateWpSiteSchema,
   WpPostStatusSchema,
 } from '@seo/shared';
@@ -105,6 +108,11 @@ export class WordpressController {
     return this.service.checkArticleMatches(articleId, keyword);
   }
 
+  @Post('publishes/check-keywords')
+  checkKeywords(@Body() body: unknown) {
+    return this.service.checkKeywords(parseBody(CheckWpKeywordsSchema, body));
+  }
+
   @Post('publishes')
   recordPublish(@Body() body: unknown, @CurrentUser() user: string) {
     return this.service.recordPublish(
@@ -123,5 +131,48 @@ export class WordpressController {
   @Delete('publishes/:id')
   removePublish(@Param('id') id: string) {
     return this.service.removePublish(id);
+  }
+
+  @Get('campaigns')
+  listCampaigns(
+    @Query('limit') limitText?: string,
+    @Query('offset') offsetText?: string,
+    @Query('q') q?: string,
+  ) {
+    const limit = Number(limitText ?? '20');
+    const offset = Number(offsetText ?? '0');
+    if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
+      throw new BadRequestException('limit phải là số nguyên từ 1 đến 100');
+    }
+    if (!Number.isInteger(offset) || offset < 0) {
+      throw new BadRequestException('offset phải là số nguyên không âm');
+    }
+    return this.service.listCampaigns({ limit, offset, q });
+  }
+
+  @Get('campaigns/:id')
+  getCampaign(@Param('id') id: string) {
+    return this.service.getCampaign(id);
+  }
+
+  @Post('campaigns')
+  createCampaign(@Body() body: unknown, @CurrentUser() user: string) {
+    return this.service.createCampaign(
+      parseBody(CreateWpCampaignSchema, body),
+      user,
+    );
+  }
+
+  @Patch('campaigns/:id')
+  updateCampaign(@Param('id') id: string, @Body() body: unknown) {
+    return this.service.updateCampaign(
+      id,
+      parseBody(UpdateWpCampaignSchema, body),
+    );
+  }
+
+  @Delete('campaigns/:id')
+  removeCampaign(@Param('id') id: string) {
+    return this.service.removeCampaign(id);
   }
 }

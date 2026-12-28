@@ -17,7 +17,7 @@
       && allowed.includes(`${location.protocol}//${location.hostname}`);
   }
 
-  window.addEventListener("message", async (event) => {
+  async function handleMessage(event) {
     if (event.source !== window || event.origin !== location.origin) return;
     const message = event.data;
     if (message?.channel !== "muse-extension-webapp" || typeof message.id !== "string") return;
@@ -54,6 +54,23 @@
       prompt: message.request?.prompt,
       size: message.request?.size,
       referenceImages: message.request?.referenceImages,
+    });
+  }
+
+  window.addEventListener("message", (event) => {
+    void handleMessage(event).catch((cause) => {
+      const message = event.data;
+      if (typeof message?.id !== "string") return;
+      pending.delete(message.id);
+      const invalidated = /extension context invalidated/i.test(cause?.message || "");
+      reply(message.id, "error", {
+        error: {
+          code: invalidated ? "EXTENSION_CONTEXT_INVALIDATED" : "EXTENSION_BRIDGE_ERROR",
+          message: invalidated
+            ? "Muse Extension vừa được tải lại. Hãy tải lại trang Web App rồi thử lại."
+            : "Muse Extension không thể kết nối. Hãy tải lại trang Web App rồi thử lại.",
+        },
+      });
     });
   });
 })();

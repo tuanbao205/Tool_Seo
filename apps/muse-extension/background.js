@@ -82,14 +82,11 @@ async function getMuseTab(port) {
 async function getMuseAuthStatus() {
   const busyTabIds = new Set([...activeRequests.values()].map((request) => request.tabId));
   const tabs = await chrome.tabs.query({ url: MUSE_URLS });
-  let tab = tabs.find((item) => item.id != null && !item.active && !busyTabIds.has(item.id)
-    && (item.url || "").includes("/thread/new"));
-  if (!tab) {
-    tab = await chrome.tabs.create({ url: THREAD_URL, active: false });
-  }
-  if (tab.id == null) throw error("MUSE_TAB_UNAVAILABLE", "Không mở được tab kiểm tra Muse.");
+  const availableTabs = tabs.filter((item) => item.id != null && !busyTabIds.has(item.id));
+  const tab = availableTabs.find((item) => item.status === "complete" && (item.url || "").includes("/thread/new"))
+    || availableTabs.find((item) => item.status === "complete");
+  if (!tab || tab.id == null) return "unknown";
   try {
-    await waitForTab(tab.id, 10000);
     const status = await sendMuse(tab.id, { action: "authStatus" });
     return status?.ok ? status.loginStatus : "unknown";
   } catch {

@@ -30,6 +30,11 @@ Phù hợp hàng từ 1 đến 15kg.
     ]
     assert faq == [{"question": "Hộp 3 lớp chịu được mấy kg?", "answer": "Phù hợp hàng từ 1 đến 15kg."}]
 
+    linked_md = "# Băng dính\n\nMở bài.\n\n## Phân loại\nXem [băng dính hàng dễ vỡ](https://hupuna.com/bang-dinh-hang-de-vo/) tại kho."
+    _, _, linked_secs, _ = _extract_article_from_markdown(linked_md, "băng dính")
+    assert "https://hupuna.com" not in linked_secs[0]["text"]
+    assert "băng dính hàng dễ vỡ" in linked_secs[0]["text"]
+
 
 def test_parse_labeled_outline_with_word_counts_and_faq():
     raw = """
@@ -198,7 +203,7 @@ def test_from_outline_endpoint_and_prompt_templates(client):
     })
     assert empty_res.status_code == 400
 
-    # 4. Prompt-only (without outline) works and starts AI outline generation
+    # 4. Prompt-only (without outline) works and starts AI outline generation cleanly without stream_with_model error
     prompt_only = client.post("/writing/articles/from-outline", headers=HEADERS, json={
         "focusKeyword": "màng pe quấn pallet",
         "pageType": "blog",
@@ -208,3 +213,28 @@ def test_from_outline_endpoint_and_prompt_templates(client):
     assert prompt_only.status_code == 200, prompt_only.text
     assert prompt_only.json()["started"] is True
     assert prompt_only.json()["sections"] == 0
+
+
+def test_direct_prompt_write_runs_end_to_end_without_stream_error(client, llm):
+    llm.streams = [[
+        "# Hộp carton 3 lớp giá tốt\n\n"
+        "Mở bài ngắn gọn về hộp carton 3 lớp.\n\n"
+        "## Đặc điểm hộp carton 3 lớp\n"
+        "Cấu tạo gồm 2 lớp mặt và 1 lớp sóng ở giữa.\n"
+    ]]
+    res = client.post("/writing/articles/from-outline", headers=HEADERS, json={
+        "focusKeyword": "hộp carton 3 lớp",
+        "pageType": "blog",
+        "customPrompt": "Viết bài ngắn giới thiệu hộp carton 3 lớp.",
+        "writeNow": True,
+        "writeMode": "single_pass",
+    })
+    assert res.status_code == 200, res.text
+    article_id = res.json()["id"]
+    # Drain the background SSE stream to confirm stream_with_model executes cleanly to completion
+    stream = client.get(f"/writing/articles/{article_id}/run", headers=HEADERS)
+    assert stream.status_code == 200
+    assert "event: done" in stream.text
+    detail = client.get(f"/writing/articles/{article_id}", headers=HEADERS).json()
+    assert detail["status"] == "draft"
+    assert detail["draft"]["draft"]["sections"][0]["heading"] == "Đặc điểm hộp carton 3 lớp"

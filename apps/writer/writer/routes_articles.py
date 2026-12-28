@@ -397,29 +397,29 @@ def create_from_outline(request: Request, body: ArticleFromOutline, user: str = 
             outline_approval_version_id=outline_version_id,
         )
         if body.write_mode == "single_pass":
-            gen = stream_with_model(model_id, provider_id, lambda: write_single_pass(drafts, article_id, user))
+            gen = stream_with_model(provider_id, model_id, write_single_pass(drafts, article_id, user))
         else:
-            gen = stream_with_model(model_id, provider_id, lambda: drafts.generate(article_id, user))
+            gen = stream_with_model(provider_id, model_id, drafts.generate(article_id, user))
         start_run(s.store, article_id, gen)
         return {"id": article_id, "started": True, "sections": len(parsed["sections"]), "references": fetched_refs}
 
     # Case B: No separate outline provided
     if not body.write_now:
-        gen = stream_with_model(model_id, provider_id, lambda: _outlines(request).generate(article_id, user))
+        gen = stream_with_model(provider_id, model_id, _outlines(request).generate(article_id, user))
         start_run(s.store, article_id, gen)
         return {"id": article_id, "started": True, "sections": 0, "references": fetched_refs}
 
     # If user pasted a ready-made Prompt and chose single-pass, execute their Prompt directly without a redundant outline AI step.
     if has_prompt and body.write_mode == "single_pass":
         s.store.update_article(article_id, status="writing")
-        gen = stream_with_model(model_id, provider_id, lambda: write_direct_from_prompt(drafts, article_id, user))
+        gen = stream_with_model(provider_id, model_id, write_direct_from_prompt(drafts, article_id, user))
         start_run(s.store, article_id, gen)
         return {"id": article_id, "started": True, "sections": 0, "references": fetched_refs}
 
     gen = stream_with_model(
-        model_id,
         provider_id,
-        lambda: write_whole(
+        model_id,
+        write_whole(
             _outlines(request).generate(article_id, user),
             lambda: drafts.approve_outline(article_id),
             lambda: drafts.generate(article_id, user),

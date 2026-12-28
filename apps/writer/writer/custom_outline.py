@@ -17,6 +17,7 @@ from writer.models import OutlineDoc
 from writer.outline_service import dump
 from writer.outside import add_outside_link, external_targets
 from writer.parts import INTRO, Part, assemble, clean_text
+from writer.prompts import Prompt, prompt_version
 from writer.source_reader import MAX_BYTES, _Parser, _unsafe_host
 from writer.sse import event
 
@@ -501,7 +502,8 @@ def write_single_pass(service, article_id: int, user: str) -> Iterator[bytes]:
 
     chunks: list[str] = []
     max_tokens = max(2500, min(8000, int(target_total * 2.8) + 800))
-    for piece in service.llm.stream("section", system_prompt, cached, question, max_tokens):
+    prompt_obj = Prompt("single-pass", system_prompt, prompt_version(system_prompt))
+    for piece in service.llm.stream_text("section", prompt_obj, cached, question, max_tokens):
         chunks.append(piece)
 
     raw_md = "".join(chunks).strip()
@@ -523,9 +525,14 @@ def write_single_pass(service, article_id: int, user: str) -> Iterator[bytes]:
     yield event("done", {"versionId": version_id, "incomplete": draft_doc["incomplete"]})
 
 
+def _strip_inline_links(text: str) -> str:
+    """Internal links are managed separately in DraftDoc.links; keep only anchor text inside section prose."""
+    return re.sub(r"\[([^\]]+)\]\(https?://[^)]+\)", r"\1", text)
+
+
 def _extract_article_from_markdown(markdown: str, focus: str) -> tuple[str, str, list[dict], list[dict]]:
     """Extracts (h1, intro, sections[{heading,level,text}], faq[{question,answer}]) from a generated Markdown article."""
-    text = markdown.replace("\r\n", "\n").strip()
+    text = _strip_inline_links(markdown.replace("\r\n", "\n").strip())
     # Strip optional code fences wrapping the whole output
     if text.startswith("```"):
         text = re.sub(r"^```[a-zA-Z0-9_-]*\n", "", text)
@@ -558,7 +565,18 @@ def _extract_article_from_markdown(markdown: str, focus: str) -> tuple[str, str,
             faq.append({"question": title, "answer": body})
             continue
         in_faq = False
-        sections.append({"heading": title, "level": 3 if lvl >= 3 and sections else 2, "text": body})
+        clean_title, _ = _strip_word_hint(title)
+        if not clean_title:
+            continue
+        if _BRIEF_META_SECTION.search(clean_title) or re.search(
+            r"^(?:thông tin chung|tránh keyword cannibalization|cần xác nhận|đoạn mở đầu|mở bài|sapo)\b",
+            clean_title,
+            re.IGNORECASE,
+        ):
+            if re.match(r"^(?:đoạn mở đầu|mở bài|sapo)\b", clean_title, re.IGNORECASE) and not intro:
+                intro = body
+            continue
+        sections.append({"heading": clean_title, "level": 3 if lvl >= 3 and sections else 2, "text": body})
 
     resolved_h1 = h1 or (focus[:1].upper() + focus[1:])
     if not sections:
@@ -592,12 +610,16 @@ def write_direct_from_prompt(service, article_id: int, user: str) -> Iterator[by
 
     system_prompt = (
         "Bạn là chuyên gia viết bài SEO tiếng Việt cho Hupuna (công ty bao bì). "
-        "Người biên tập đã chuẩn bị sẵn một Prompt hoàn chỉnh trong <prompt_nguoi_dung>. "
-        "Hãy thực hiện ĐẦY ĐỦ và CHÍNH XÁC yêu cầu trong <prompt_nguoi_dung>. "
-        "Xuất trực tiếp nội dung bài viết bằng Markdown chuẩn: bắt đầu bằng 1 dòng `# H1`, "
-        "tiếp theo là đoạn mở bài, sau đó các mục `## H2` / `### H3`, và `## Câu hỏi thường gặp` (với câu hỏi `###`) nếu có. "
-        "Không thêm lời giải thích, lời mở đầu hay kết thúc kiểu chat ngoài nội dung bài viết. "
-        "Không bịa giá bán hay chính sách chưa có trong dữ liệu được cung cấp."
+        "NHIỆM VỤ BẮT BUỘC: Viết MỘT BÀI VIẾT HOÀN CHỈNH ĐỂ ĐĂNG LÊN WEBSITE cho khách hàng đọc — "
+        "tuyệt đối KHÔNG trả về bản outline, dàn ý gạch đầu dòng hay tài liệu brief SEO. "
+        "Ngay cả khi nội dung trong <prompt_nguoi_dung> có câu dạng 'Hãy xây dựng outline...' hay 'Lập dàn ý...', "
+        "hãy coi đó là yêu cầu định hướng cấu trúc và VIẾT TRỌN VẸN THÀNH BÀI VIẾT HOÀN CHỈNH theo đúng cấu trúc đó.\n"
+        "QUY TẮC ĐẦU RA:\n"
+        "- Xuất trực tiếp bài viết bằng Markdown chuẩn: bắt đầu bằng 1 dòng `# H1`, tiếp theo là đoạn mở bài hoàn chỉnh, "
+        "sau đó lần lượt từng mục `## H2` / `### H3` viết thành văn xuôi/bảng đầy đủ cho khách đọc, và `## Câu hỏi thường gặp` (với câu hỏi `###`) nếu cần.\n"
+        "- TUYỆT ĐỐI KHÔNG tạo các mục meta nội bộ như 'Thông tin chung', 'Đoạn mở đầu (100 từ)', 'Search Intent', 'SEO Title', "
+        "'Meta Description', 'Tránh Keyword Cannibalization', 'Cần xác nhận trước khi viết', hay ghi '(200 từ)' vào tiêu đề H2/H3.\n"
+        "- Không thêm lời giải thích, lời chào hay ghi chú ngoài bài viết. Không bịa giá bán hay chính sách chưa có trong dữ liệu cung cấp."
     )
     if not strict:
         system_prompt += " Giữ tiếng Việt tự nhiên, xưng 'Hupuna', gọi người đọc là 'bạn', đoạn ngắn 2–4 câu dễ đọc."
@@ -614,7 +636,8 @@ def write_direct_from_prompt(service, article_id: int, user: str) -> Iterator[by
 
     chunks: list[str] = []
     max_tokens = max(3000, min(8000, int(target_words * 3) + 1000))
-    for piece in service.llm.stream("section", system_prompt, cached, question, max_tokens):
+    prompt_obj = Prompt("direct-prompt", system_prompt, prompt_version(system_prompt))
+    for piece in service.llm.stream_text("section", prompt_obj, cached, question, max_tokens):
         chunks.append(piece)
 
     raw_md = "".join(chunks).strip()

@@ -50,6 +50,8 @@ type Props = {
   drop?: (quote: string) => void;
   /** Extra controls under the heading, e.g. sapo ideas. */
   extra?: React.ReactNode;
+  /** Save a manually edited heading for an H2/H3 section. */
+  changeHeading?: (heading: string) => void;
 };
 
 const MARK_STYLE: Record<MarkKind, string> = {
@@ -146,6 +148,8 @@ export function DraftSection(props: Props) {
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const [custom, setCustom] = useState("");
+  const [headingEditing, setHeadingEditing] = useState(false);
+  const [headingDraft, setHeadingDraft] = useState(title);
   /** Tables, lists and bold text read as they will on the website until the user clicks in to edit. */
   const [editing, setEditing] = useState(false);
   const streaming = live?.state === "writing";
@@ -162,6 +166,12 @@ export function DraftSection(props: Props) {
     setRequest(null);
     setTarget(null);
     setFailure(null);
+  }
+
+  function saveHeading() {
+    const next = headingDraft.trim();
+    if (next && next !== title) props.changeHeading?.(next);
+    setHeadingEditing(false);
   }
 
   function close(restoreFocus: boolean) {
@@ -261,7 +271,31 @@ export function DraftSection(props: Props) {
     >
       {Heading ? (
         <header className="flex flex-wrap items-center gap-2 pr-0">
-          <Heading data-jump="heading" tabIndex={-1} className={`min-w-0 flex-1 font-semibold break-words ${level === "h2" ? "text-2xl" : "text-xl"}`}>{title}</Heading>
+          {headingEditing ? (
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+              <input
+                autoFocus
+                aria-label={`Heading ${badge}`}
+                className={`${field} min-w-0 flex-1 font-semibold ${level === "h2" ? "text-2xl" : "text-xl"}`}
+                maxLength={200}
+                value={headingDraft}
+                onChange={(event) => setHeadingDraft(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    saveHeading();
+                  } else if (event.key === "Escape") {
+                    setHeadingDraft(title);
+                    setHeadingEditing(false);
+                  }
+                }}
+              />
+              <button type="button" className="link whitespace-nowrap" disabled={!headingDraft.trim()} onClick={saveHeading}>Lưu heading</button>
+              <button type="button" className="link whitespace-nowrap" onClick={() => { setHeadingDraft(title); setHeadingEditing(false); }}>Hủy</button>
+            </div>
+          ) : (
+            <Heading data-jump="heading" tabIndex={-1} className={`min-w-0 flex-1 font-semibold break-words ${level === "h2" ? "text-2xl" : "text-xl"}`}>{title}</Heading>
+          )}
           {streaming && <span className="badge badge-warn progress-busy"><span className="spinner" aria-hidden="true" />Đang viết…</span>}
           {unfinished && <span className="badge badge-danger">Chưa xong, hãy viết lại</span>}
         </header>
@@ -293,6 +327,19 @@ export function DraftSection(props: Props) {
         >
           Sửa cả mục
         </button>
+        {Heading && props.changeHeading && (
+          <button
+            type="button"
+            className="link whitespace-nowrap disabled:opacity-50"
+            disabled={busy || pending || headingEditing}
+            onClick={() => {
+              setHeadingDraft(title);
+              setHeadingEditing(true);
+            }}
+          >
+            Sửa heading
+          </button>
+        )}
         {props.undo && (
           <button type="button" className="link whitespace-nowrap disabled:opacity-50" disabled={busy || pending} onClick={props.undo}>
             Hoàn tác

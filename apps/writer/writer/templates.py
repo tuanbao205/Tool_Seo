@@ -33,6 +33,48 @@ def built_in_sheets() -> tuple[dict, ...]:
     return tuple(json.loads((Path(__file__).parent / "product-sheets.json").read_text(encoding="utf-8")))
 
 
+@lru_cache(maxsize=1)
+def built_in_prompts() -> tuple[dict, ...]:
+    """Bộ Prompt viết bài mẫu dựng sẵn để team chọn nhanh hoặc sửa lại dùng chung."""
+    return (
+        {
+            "id": "blog_ve_tinh",
+            "name": "Blog vệ tinh tư vấn chuyên sâu",
+            "pageType": "blog",
+            "mode": "blend",
+            "description": "Viết giọng chuyên gia thực tế, ưu tiên giải đáp rõ ràng và không bán hàng lộ liễu.",
+            "body": (
+                "- Viết theo góc nhìn người có kinh nghiệm thực tế ngành bao bì, giải thích rõ nguyên nhân và ví dụ tình huống cụ thể.\n"
+                "- Không bán hàng dồn dập ở thân bài; chỉ nhắc giải pháp Hupuna ngắn gọn, tự nhiên ở phần kết.\n"
+                "- Ưu tiên câu ngắn, bảng hoặc gạch đầu dòng khi so sánh thông số để người đọc dễ quét nhanh."
+            ),
+        },
+        {
+            "id": "san_pham_chuyen_doi",
+            "name": "Trang sản phẩm tập trung chuyển đổi",
+            "pageType": "product",
+            "mode": "blend",
+            "description": "Đi thẳng vào kích thước, quy cách có sẵn, ứng dụng thực tế và lý do chọn mua tại Hupuna.",
+            "body": (
+                "- Trình bày súc tích, tập trung vào quy cách, độ bền, ứng dụng thực tế và lợi ích trực tiếp cho người mua sỉ/lẻ.\n"
+                "- Không lan man giải thích khái niệm cơ bản quá dài; dẫn dắt tự nhiên sang bước chọn quy cách phù hợp.\n"
+                "- Làm nổi bật điểm mạnh hàng có sẵn, cắt/in theo yêu cầu (khi có trong dữ liệu Hupuna)."
+            ),
+        },
+        {
+            "id": "bam_sat_prompt",
+            "name": "Bám sát 100% dàn ý & Prompt riêng",
+            "pageType": "all",
+            "mode": "strict",
+            "description": "Nới lỏng khuôn mẫu mặc định, ưu tiên tối đa phong cách và yêu cầu riêng bạn nhập.",
+            "body": (
+                "- Tuân thủ chặt chẽ thứ tự mục, giọng văn, góc nhìn và cách diễn đạt đã chỉ định trong Prompt của người biên tập.\n"
+                "- Vẫn đảm bảo tiếng Việt tự nhiên, không bịa giá bán hay chính sách chưa có trong tài liệu cung cấp."
+            ),
+        },
+    )
+
+
 def _merged(built_in: tuple[dict, ...], saved: list[dict]) -> list[dict]:
     changes = {doc["id"]: doc for doc in saved}
     own = [item | changes.pop(item["id"], {}) | {"builtIn": True, "edited": item["id"] in {d["id"] for d in saved}} for item in built_in]
@@ -45,6 +87,10 @@ def frames(store) -> list[dict]:
 
 def sheets(store) -> list[dict]:
     return _merged(built_in_sheets(), store.list_templates("sheet") if store else [])
+
+
+def prompts(store) -> list[dict]:
+    return _merged(built_in_prompts(), store.list_templates("prompt") if store else [])
 
 
 def detect_frame(keyword: str, page_type: str) -> str:

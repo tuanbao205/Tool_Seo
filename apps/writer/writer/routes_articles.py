@@ -8,6 +8,7 @@ from writer.auth import require_internal_key
 from writer.be_client import BeError
 from writer.backlink_store import BacklinkHistoryStore
 from writer.backlinks import validate_backlink_urls, verify_backlink
+from writer.custom_outline import build_outline_doc, fetch_external_references, parse_outline_text, write_direct_from_prompt, write_single_pass
 from writer.edit_service import EditService
 from writer.claude_cli import with_images
 from writer.complete import fill_internal_links
@@ -59,6 +60,31 @@ class BacklinkRequest(Camel):
 
 class BatchOutlineSource(Camel):
     outline_version_id: int = Field(gt=0)
+
+
+class ArticleFromOutline(Camel):
+    focus_keyword: str = Field(min_length=1, max_length=200)
+    secondary_keywords: list[str] = Field(default_factory=list, max_length=30)
+    page_type: Literal["blog", "product"] = "blog"
+    intent: Literal["informational", "commercial", "transactional", "navigational"] = "informational"
+    intents: list[Literal["informational", "commercial", "transactional", "navigational"]] = Field(default_factory=list, max_length=3)
+    intent_layout: Literal["blocks", "mixed"] = "blocks"
+    group_id: int = 0
+    outline_text: str = Field(default="", max_length=20000)
+    title: str = Field(default="", max_length=160)
+    meta: str = Field(default="", max_length=240)
+    slug: str = Field(default="", max_length=120)
+    custom_prompt: str = Field(default="", max_length=25000)
+    custom_prompt_mode: Literal["blend", "strict"] = "blend"
+    custom_research: str = Field(default="", max_length=20000)
+    reference_urls: list[str] = Field(default_factory=list, max_length=5)
+    facts: str = Field(default="", max_length=4000)
+    notes: str = Field(default="", max_length=2000)
+    style: WritingStyle = Field(default_factory=WritingStyle)
+    write_now: bool = True
+    write_mode: Literal["sections", "single_pass"] = "sections"
+    model: str | None = Field(default=None, max_length=160)
+    provider: str | None = Field(default=None, max_length=80)
 
 
 def _lines(values: list[str]) -> list[str]:
@@ -272,6 +298,137 @@ def create_series(request: Request, body: ArticleSeries, user: str = User) -> di
         article_id = _write_in_background(request, form.model_copy(update={"notes": note}), user)
         made.append({"id": article_id, "angle": angle.name})
     return {"articles": made}
+
+
+@router.post("/from-outline")
+def create_from_outline(request: Request, body: ArticleFromOutline, user: str = User) -> dict:
+    """Creates an article from any combination of user-supplied outline, custom prompt, and external research."""
+    s = request.app.state
+    focus = " ".join(body.focus_keyword.split())
+    if not focus:
+        raise ApiError(400, "BAD_REQUEST", "Nhập từ khóa chính")
+
+    has_outline = bool(body.outline_text.strip())
+    has_prompt = bool(body.custom_prompt.strip())
+    has_research = bool(body.custom_research.strip()) or any(u.strip() for u in body.reference_urls)
+    if not (has_outline or has_prompt or has_research):
+        raise ApiError(400, "BAD_REQUEST", "Hãy nhập ít nhất một trong các mục: Dàn ý, Prompt riêng hoặc Tài liệu tham khảo.")
+
+    parsed = parse_outline_text(body.outline_text, focus, body.style.target_words) if has_outline else None
+    if parsed is not None:
+        if body.title.strip():
+            t = body.title.strip()
+            parsed["titles"] = (t, t, t)
+        if body.meta.strip():
+            parsed["meta"] = body.meta.strip()
+        if body.slug.strip():
+            from writer.custom_outline import slugify_vi
+            parsed["slug"] = slugify_vi(body.slug.strip())
+
+    secondary = _lines(body.secondary_keywords)
+    intents = body.intents or [body.intent]
+
+    url_text, fetched_refs = fetch_external_references(body.reference_urls)
+    combined_research = "\n\n".join(part for part in [body.custom_research.strip(), url_text] if part)
+
+    notes_parts = [body.notes.strip()]
+    if parsed and parsed.get("sapoNote"):
+        notes_parts.append(f"Gợi ý mở bài (Sapo): {parsed['sapoNote']}")
+    if parsed and parsed.get("briefNotes"):
+        notes_parts.append(f"Ghi chú SEO đi kèm từ Brief (KHÔNG biến thành tiêu đề H2 trong bài):\n{parsed['briefNotes']}")
+    merged_notes = "\n\n".join(p for p in notes_parts if p)
+
+    links = []
+    if body.style.add_links:
+        try:
+            links = _outlines(request).idea_links(focus, secondary, None)
+        except BeError:
+            links = []
+
+    article_id = s.store.create_article({
+        "idea_links": links,
+        "focus_keyword": focus,
+        "secondary": secondary,
+        "questions": parsed["faq"] if parsed else [],
+        "group_id": body.group_id if body.group_id is not None else 0,
+        "intent": intents[0],
+        "intents": intents,
+        "intent_layout": body.intent_layout,
+        "page_type": body.page_type,
+        "research_mode": False,
+        "notes": merged_notes,
+        "facts": body.facts.strip(),
+        "custom_prompt": body.custom_prompt.strip(),
+        "custom_prompt_mode": body.custom_prompt_mode,
+        "custom_research": combined_research,
+        "competitor_run_id": None,
+        "source_url": None,
+        "style": dump(body.style),
+    }, user)
+
+    drafts = EditService(
+        s.store, s.be, s.llm, s.settings.writer_concurrency, s.settings.knowledge_dir,
+        cluster=s.settings.writer_cluster, refine=s.settings.writer_refine,
+        external_links=s.settings.external_links, site_url=s.settings.site_url,
+    )
+    model_id = body.model.strip() if body.model else None
+    provider_id = body.provider.strip() if body.provider else None
+
+    # Case A: User provided an outline -> skip AI outline generation completely.
+    if parsed is not None:
+        outline_doc = build_outline_doc(
+            parsed,
+            intent=intents[0],
+            intents=intents,
+            intent_layout=body.intent_layout,
+            page_type=body.page_type,
+            secondary=secondary,
+            facts=body.facts.strip(),
+        )
+        outline_version_id = s.store.add_version(article_id, "outline", outline_doc, None, "user", "Dàn ý người dùng nhập sẵn", user)
+        if not body.write_now:
+            s.store.update_article(article_id, status="outline_review", outline_version_id=outline_version_id)
+            return {"id": article_id, "started": False, "sections": len(parsed["sections"]), "references": fetched_refs}
+
+        s.store.update_article(
+            article_id,
+            status="writing",
+            outline_version_id=outline_version_id,
+            outline_approval_version_id=outline_version_id,
+        )
+        if body.write_mode == "single_pass":
+            gen = stream_with_model(model_id, provider_id, lambda: write_single_pass(drafts, article_id, user))
+        else:
+            gen = stream_with_model(model_id, provider_id, lambda: drafts.generate(article_id, user))
+        start_run(s.store, article_id, gen)
+        return {"id": article_id, "started": True, "sections": len(parsed["sections"]), "references": fetched_refs}
+
+    # Case B: No separate outline provided
+    if not body.write_now:
+        gen = stream_with_model(model_id, provider_id, lambda: _outlines(request).generate(article_id, user))
+        start_run(s.store, article_id, gen)
+        return {"id": article_id, "started": True, "sections": 0, "references": fetched_refs}
+
+    # If user pasted a ready-made Prompt and chose single-pass, execute their Prompt directly without a redundant outline AI step.
+    if has_prompt and body.write_mode == "single_pass":
+        s.store.update_article(article_id, status="writing")
+        gen = stream_with_model(model_id, provider_id, lambda: write_direct_from_prompt(drafts, article_id, user))
+        start_run(s.store, article_id, gen)
+        return {"id": article_id, "started": True, "sections": 0, "references": fetched_refs}
+
+    gen = stream_with_model(
+        model_id,
+        provider_id,
+        lambda: write_whole(
+            _outlines(request).generate(article_id, user),
+            lambda: drafts.approve_outline(article_id),
+            lambda: drafts.generate(article_id, user),
+            s.series_turn,
+            lambda: _outlines(request).fix(article_id, user),
+        ),
+    )
+    start_run(s.store, article_id, gen)
+    return {"id": article_id, "started": True, "sections": 0, "references": fetched_refs}
 
 
 @router.post("/import")

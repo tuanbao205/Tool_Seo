@@ -5,7 +5,7 @@ import { callBe, errorMessage } from "@/lib/be-client";
 import { anything, jsonBody } from "@/lib/use-load";
 import { button, primary, Problem } from "../../_components/ui";
 
-export function useSaveTemplate(kind: "frames" | "sheets", onDone: () => void) {
+export function useSaveTemplate(kind: "frames" | "sheets" | "prompts", onDone: () => void) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   async function save(body: object) {

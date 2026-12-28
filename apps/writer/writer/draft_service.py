@@ -393,10 +393,30 @@ class DraftService:
         plan = [f"Người đọc: {outline.get('reader') or '(không nêu)'}",
                 f"Bài cần đạt: {outline.get('articleGoal') or '(không nêu)'}",
                 *[_scope(s, _several_intents(doc)) for s in outline["sections"]]]
+        extra_blocks: list[str] = []
+        custom_research = (article.get("custom_research") or "").strip()
+        if custom_research:
+            extra_blocks.append(tagged(
+                "tai_lieu_nguoi_dung",
+                "Tài liệu và số liệu người biên tập đã tìm kiếm trước để làm nguồn chính cho bài này. "
+                "Ưu tiên khai thác sát các thông số, ví dụ và ý trong đây (không bịa thêm giá bán hay chính sách Hupuna):\n\n"
+                + custom_research,
+            ))
+        custom_prompt = (article.get("custom_prompt") or "").strip()
+        if custom_prompt:
+            strict = (article.get("custom_prompt_mode") or "blend") == "strict"
+            prefix = (
+                "CHỈ DẪN VIẾT RIÊNG (MỨC ƯU TIÊN CAO NHẤT — bám sát tối đa giọng văn, cấu trúc và cách diễn đạt dưới đây; "
+                "chỉ giữ nguyên tắc không bịa giá/chính sách công ty và định dạng Markdown sạch):\n"
+                if strict
+                else "CHỈ DẪN VIẾT RIÊNG CỦA NGƯỜI BIÊN TẬP (ưu tiên áp dụng về giọng văn, góc tiếp cận và cấu trúc khi kết hợp với chuẩn Hupuna):\n"
+            )
+            extra_blocks.append(tagged("yeu_cau_prompt_rieng", prefix + custom_prompt))
         return [
             f"<tham_khao>\n{render_reference(catalog)}\n</tham_khao>",
             f"<thong_tin_hupuna>\n{safe(facts)}\n</thong_tin_hupuna>",
             *reading_packet(reading_of(self.be, article)),
+            *extra_blocks,
             tagged("dan_y", "\n".join(plan)),
             request_data(article, doc["brief"]),
             *writing_rule_packet(self.be, "article"),
@@ -436,7 +456,10 @@ class DraftService:
         report = self.be.check_article({
             "draft": draft_doc["draft"], "outline": doc["outline"],
             "faq": draft_doc.get("faq", []),
-            "facts": facts, "catalogText": catalog_text, "readingText": "\n".join([self._reading_text(article), *self.page_notes(doc).values()]).strip(),
+            "facts": facts, "catalogText": catalog_text,
+            "readingText": "\n".join(
+                part for part in [self._reading_text(article), (article.get("custom_research") or "").strip(), *self.page_notes(doc).values()] if part
+            ).strip(),
             "terms": [s.get("terms") or [] for s in doc["outline"]["sections"]],
             "longTail": [k["keyword"] for k in keywords.get("longTail", [])],
             "links": draft_doc.get("links", []),

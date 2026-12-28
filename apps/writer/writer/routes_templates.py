@@ -14,7 +14,7 @@ from writer.models import Camel
 from writer.product_notes import note_key
 from writer.prompts import load_prompt
 from writer.site_products import render_product_doc, select_products
-from writer.templates import built_in_frames, built_in_sheets, frames, sheets, sheets_for
+from writer.templates import built_in_frames, built_in_prompts, built_in_sheets, frames, prompts, sheets, sheets_for
 
 router = APIRouter(prefix="/writing/templates", dependencies=[Depends(require_internal_key)])
 User = Depends(require_internal_key)
@@ -46,6 +46,15 @@ class SheetBody(SheetParts):
     name: Name
 
 
+class PromptBody(Camel):
+    id: str | None = Field(default=None, max_length=60)
+    name: Name
+    page_type: Literal["all", "blog", "product"] = "all"
+    mode: Literal["blend", "strict"] = "blend"
+    description: str = Field(default="", max_length=240)
+    body: Annotated[str, StringConstraints(strip_whitespace=True, min_length=10, max_length=8000)]
+
+
 class SheetDraft(Camel):
     # Không có giá trị sẵn: Gemini bỏ qua mọi trường không bắt buộc.
     aliases: list[str]
@@ -58,7 +67,7 @@ class SheetQuestion(Camel):
     name: Name
 
 
-def _save(request: Request, kind: str, listed: list[dict], body: FrameBody | SheetBody, user: str) -> dict:
+def _save(request: Request, kind: str, listed: list[dict], body: FrameBody | SheetBody | PromptBody, user: str) -> dict:
     known = {item["id"] for item in listed}
     if body.id and body.id not in known:
         raise ApiError(404, "NOT_FOUND", "Không tìm thấy mục này, có thể người khác vừa xóa")
@@ -79,9 +88,11 @@ def _save(request: Request, kind: str, listed: list[dict], body: FrameBody | She
 def read_templates(request: Request) -> dict:
     store = request.app.state.store
     shown = ("id", "name", "pageType", "example", "body", "builtIn", "edited")
+    prompt_fields = ("id", "name", "pageType", "mode", "description", "body", "builtIn", "edited")
     return {"frames": [{key: frame.get(key) for key in shown} for frame in frames(store)],
             "sheets": [{key: sheet[key] for key in ("id", "name", "aliases", "specs", "questions", "mistakes", "builtIn", "edited")}
-                       for sheet in sheets(store)]}
+                       for sheet in sheets(store)],
+            "prompts": [{key: item.get(key) for key in prompt_fields} for item in prompts(store)]}
 
 
 @router.get("/sheets/match")
@@ -97,6 +108,11 @@ def save_frame(body: FrameBody, request: Request, user: str = User) -> dict:
 @router.post("/sheets")
 def save_sheet(body: SheetBody, request: Request, user: str = User) -> dict:
     return _save(request, "sheet", sheets(request.app.state.store), body, user)
+
+
+@router.post("/prompts")
+def save_prompt(body: PromptBody, request: Request, user: str = User) -> dict:
+    return _save(request, "prompt", prompts(request.app.state.store), body, user)
 
 
 @router.post("/sheets/generate")
@@ -118,8 +134,8 @@ def draft_sheet(body: SheetQuestion, request: Request) -> dict:
 
 
 @router.delete("/{kind}/{template_id}")
-def delete_template(kind: Literal["frames", "sheets"], template_id: str, request: Request) -> dict:
+def delete_template(kind: Literal["frames", "sheets", "prompts"], template_id: str, request: Request) -> dict:
     """Mục có sẵn thì quay về bản gốc, mục tự thêm thì mất hẳn."""
     if not request.app.state.store.delete_template(kind[:-1], template_id):
         raise ApiError(404, "NOT_FOUND", "Không tìm thấy bản đã sửa")
-    return {"deleted": template_id, "restored": any(t["id"] == template_id for t in (*built_in_frames(), *built_in_sheets()))}
+    return {"deleted": template_id, "restored": any(t["id"] == template_id for t in (*built_in_frames(), *built_in_sheets(), *built_in_prompts()))}

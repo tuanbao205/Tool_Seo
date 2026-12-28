@@ -1353,10 +1353,25 @@ export const ACTION_GROUPS: ActionGroup[] = [
         }),
       },
       {
+        id: 'prompt_save',
+        title: 'Thêm hoặc sửa một Prompt viết bài mẫu',
+        risk: 'write',
+        hint: 'Có id là sửa, không có id là thêm. Lưu mẫu prompt để tái sử dụng khi viết từ dàn ý có sẵn.',
+        route: ['POST', '/writing/templates/prompts'],
+        body: z.object({
+          id: z.string().max(60).optional(),
+          name: z.string().min(1).max(80),
+          pageType: z.enum(['all', 'blog', 'product']).default('all'),
+          mode: z.enum(['blend', 'strict']).default('blend'),
+          description: z.string().max(240).default(''),
+          body: z.string().min(10).max(8000),
+        }),
+      },
+      {
         id: 'template_delete',
-        title: 'Xóa khung hoặc phiếu tự thêm, đưa mục có sẵn về bản gốc',
+        title: 'Xóa khung, phiếu hoặc prompt mẫu tự thêm, đưa mục có sẵn về bản gốc',
         risk: 'danger',
-        hint: 'kind là frames hoặc sheets.',
+        hint: 'kind là frames, sheets hoặc prompts.',
         route: ['DELETE', '/writing/templates/{kind:text}/{id:text}'],
       },
       {
@@ -1583,6 +1598,8 @@ export const NOT_OFFERED: Record<string, string> = {
     'Nhờ AI khác sửa, Claude tự làm được',
   'POST /writing/articles/import':
     'Claude dùng articles_save_written, có kiểm tra link',
+  'POST /writing/articles/from-outline':
+    'Trang web tạo bài từ dàn ý, prompt và tài liệu người dùng dán sẵn',
   'POST /writing/templates/sheets/generate':
     'Nhờ AI khác soạn nháp, Claude tự làm được',
   'POST /writing/articles/{}/outline/ai-edit':

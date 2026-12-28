@@ -17,5 +17,21 @@ export const SheetPartsSchema = z.object({ aliases: lines, specs: lines, questio
 export const SheetSchema = SheetPartsSchema.extend({ id: z.string(), name: z.string(), builtIn: z.boolean(), edited: z.boolean() });
 export type Sheet = z.infer<typeof SheetSchema>;
 
-export const TemplatesSchema = z.object({ frames: FrameSchema.array(), sheets: SheetSchema.array() });
+export const PromptTemplateSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  pageType: z.enum(["all", "blog", "product"]).default("all"),
+  mode: z.enum(["blend", "strict"]).default("blend"),
+  description: z.string().nullable().optional().transform((text) => text ?? ""),
+  body: z.string(),
+  builtIn: z.boolean(),
+  edited: z.boolean(),
+});
+export type PromptTemplate = z.infer<typeof PromptTemplateSchema>;
+
+export const TemplatesSchema = z.object({
+  frames: FrameSchema.array(),
+  sheets: SheetSchema.array(),
+  prompts: PromptTemplateSchema.array().default([]),
+});
 export const SheetMatchSchema = z.object({ items: z.array(z.object({ id: z.string(), name: z.string() })) });

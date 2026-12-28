@@ -187,6 +187,18 @@ class OutlineService:
         # render_reference đã tự khử thẻ trong dữ liệu; bọc bằng tagged() sẽ làm hỏng thẻ <san_pham>.
         cached = [f"<tham_khao>\n{render_reference(catalog)}\n</tham_khao>", tagged("thong_tin_hupuna", facts)]
         cached += reading_packet(reading_of(self.be, article))
+        if (custom_research := (article.get("custom_research") or "").strip()):
+            cached.append(tagged(
+                "tai_lieu_nguoi_dung",
+                "Tài liệu và số liệu người biên tập đã tìm sẵn bên ngoài. Hãy khai thác khi chia mục và điền mustCover:\n\n"
+                + custom_research,
+            ))
+        if (custom_prompt := (article.get("custom_prompt") or "").strip()):
+            cached.append(tagged(
+                "yeu_cau_prompt_rieng",
+                "Chỉ dẫn định hướng riêng của người biên tập cho bài viết này (ưu tiên bám theo góc nhìn và cấu trúc yêu cầu):\n"
+                + custom_prompt,
+            ))
         cached.extend(writing_rule_packet(self.be, "outline"))
         return brief, facts, catalog_text, cached, competitor_insights, frozen_evidence
 

@@ -192,6 +192,8 @@ export const DraftDocSchema = z.object({
   generationMode: z.literal("mock").optional(),
   /** parts that did not finish: section index, -1 is the intro */
   incomplete: z.array(z.number().int()),
+  /** Optional editable closing contact CTA shown above [content_contact_form] on export. */
+  contactCta: z.string().optional(),
   /** Links picked for the article, kept beside the text and joined into the HTML only on export. */
   links: z.array(DraftLinkSchema).default([]),
   /** Suggestions made right after writing; usable only while `versionId` is the current draft version. */

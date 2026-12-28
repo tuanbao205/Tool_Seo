@@ -43,23 +43,34 @@ _PACKAGING_SUPPLY = re.compile(
 )
 
 
-def _contact_cta_html(focus_keyword: str) -> str:
+def _lowercase_phrase(focus: str) -> str:
+    """Lowercases the first character for mid-sentence Vietnamese unless the first word is an acronym (PE, COD, FEFCO)."""
+    words = focus.split()
+    if not words:
+        return ""
+    first = words[0]
+    if len(first) >= 2 and first.isupper():
+        return focus
+    return first[:1].lower() + first[1:] + (f" {' '.join(words[1:])}" if len(words) > 1 else "")
+
+
+def _contact_cta_text(focus_keyword: str) -> str:
     """Câu mời liên hệ linh hoạt theo đúng loại từ khóa (hộp/túi sản xuất, vật tư đóng gói, hay bài kiến thức/tiêu chuẩn)."""
-    focus = " ".join(focus_keyword.split()).strip()
+    focus = _lowercase_phrase(" ".join(focus_keyword.split()).strip())
     if focus and not _NON_PRODUCT_TOPIC.search(focus):
         if _PACKAGING_SUPPLY.search(focus):
             return (
-                f"<p>Quý khách có nhu cầu đặt mua {escape(focus)} số lượng lớn hoặc theo quy cách riêng "
-                "hãy liên hệ với Hupuna để được tư vấn chất liệu, kích thước và nhận báo giá chi tiết.</p>"
+                f"Quý khách có nhu cầu đặt mua {focus} số lượng lớn hoặc theo quy cách riêng "
+                "hãy liên hệ với Hupuna để được tư vấn chất liệu, kích thước và nhận báo giá chi tiết."
             )
         if _PRINTABLE_PACKAGING.search(focus):
             return (
-                f"<p>Quý khách có nhu cầu đặt sản xuất và in {escape(focus)} theo yêu cầu "
-                "hãy liên hệ với Hupuna để được tư vấn quy cách, chất liệu, thiết kế và nhận báo giá chi tiết.</p>"
+                f"Quý khách có nhu cầu đặt sản xuất và in {focus} theo yêu cầu "
+                "hãy liên hệ với Hupuna để được tư vấn quy cách, chất liệu, thiết kế và nhận báo giá chi tiết."
             )
     return (
-        "<p>Quý khách đang cần tư vấn lựa chọn giải pháp bao bì, đặt sản xuất thùng hộp hoặc in ấn theo yêu cầu "
-        "hãy liên hệ với Hupuna để được hỗ trợ quy cách, chất liệu và nhận báo giá chi tiết.</p>"
+        "Quý khách đang cần tư vấn lựa chọn giải pháp bao bì, đặt sản xuất thùng hộp hoặc in ấn theo yêu cầu "
+        "hãy liên hệ với Hupuna để được hỗ trợ quy cách, chất liệu và nhận báo giá chi tiết."
     )
 
 
@@ -113,7 +124,13 @@ def _figure_html(image: dict) -> str:
     return f"{img}{caption}"
 
 
-def to_html(draft: dict, faq: list[dict], links: list[dict] | None = None, images: list[dict] | None = None) -> tuple[str, str]:
+def to_html(
+    draft: dict,
+    faq: list[dict],
+    links: list[dict] | None = None,
+    images: list[dict] | None = None,
+    contact_cta: str | None = None,
+) -> tuple[str, str]:
     """Article body (the title goes into its own field) and the FAQ block.
 
     Chosen links are joined into copies of the section texts here, never into the saved text.
@@ -163,8 +180,13 @@ def to_html(draft: dict, faq: list[dict], links: list[dict] | None = None, image
             parts_html.extend(bottom_figs[i])
         blocks.append("\n".join(parts_html))
     if not any(CONTACT_FORM_SHORTCODE in block for block in blocks):
-        contact_cta = _contact_cta_html(str(draft.get("focusKeyword") or ""))
-        blocks.append(f"{contact_cta}\n<p>{CONTACT_FORM_SHORTCODE}</p>")
+        cta_text = contact_cta.strip() if contact_cta is not None else _contact_cta_text(str(draft.get("focusKeyword") or ""))
+        if cta_text and CONTACT_FORM_SHORTCODE in cta_text:
+            blocks.append(f"<p>{escape(cta_text)}</p>")
+        elif cta_text:
+            blocks.append(f"<p>{escape(cta_text)}</p>\n<p>{CONTACT_FORM_SHORTCODE}</p>")
+        else:
+            blocks.append(f"<p>{CONTACT_FORM_SHORTCODE}</p>")
     answers = [f"<h3>{escape(f['question'])}</h3>\n" + _MARKDOWN.render(f["answer"]) for f in faq]
     faq_html = "<h2>Câu hỏi thường gặp</h2>\n" + "\n".join(answers) if answers else ""
     # Only invisible characters go here: rewording would move the saved link positions.
@@ -314,7 +336,7 @@ class ExportService(EditService):
         if any(link.get("kind") == "external" and not is_allowed(link["url"], allowed_external, article) for link in links):
             raise ApiError(409, "LINK_TARGET_STALE", "Link ngoài không còn được phép. Hãy gỡ link rồi duyệt lại.")
         selected_images = [image for image in article["images"] if image.get("selected", True) and not image.get("pending")]
-        html, faq_html = to_html(draft, content["faq"], links, images=selected_images)
+        html, faq_html = to_html(draft, content["faq"], links, images=selected_images, contact_cta=content.get("contactCta"))
         closing = self.closing(article_id).model_dump()
         h1 = (draft.get("h1") or "").strip() or draft["title"]
         return ExportPackage.model_validate({

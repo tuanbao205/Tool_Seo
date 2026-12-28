@@ -403,9 +403,14 @@ class EditService(DraftService):
         version = current_draft(self.store, article)
         parts = parts_of(version["content"])
         index = body.section_index
-        if not -1 <= index < len(parts) - 1:
+        if index == -2:
+            from writer.export_service import _contact_cta_text
+            saved_cta = version["content"].get("contactCta")
+            text = saved_cta if saved_cta is not None else _contact_cta_text(str(version["content"]["draft"].get("focusKeyword") or ""))
+        elif -1 <= index < len(parts) - 1:
+            text = parts[index + 1].text
+        else:
             raise ApiError(400, "BAD_SECTION", "Không có mục này")
-        text = parts[index + 1].text
         selection = body.selection
         selected_range = body.range
         if selection is None:
@@ -447,8 +452,9 @@ class EditService(DraftService):
             outline = current_outline(self.store, article)["content"]
             target = body.selection if body.selection is not None else text
             cached = self._cached(article, outline)
+            heading_label = "Lời kêu gọi liên hệ cuối bài" if index == -2 else heading_of(outline, index)
             lines = [
-                f"Mục: {heading_of(outline, index)}",
+                f"Mục: {heading_label}",
                 f"Hành động: {body.action}",
                 "Cả mục:\n" + text,
                 "Đoạn cần sửa:\n" + target,

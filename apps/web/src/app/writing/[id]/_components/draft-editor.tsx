@@ -65,7 +65,37 @@ const manualCount = (report: RuleReportDto | null, skips: Skips) =>
   report ? report.findings.filter((f) => (f.level === "H" || f.level === "B") && !f.quote && !skips.some((s) => sameSkip(f, s, report?.findings))).length : 0;
 
 /** Replaces one part of the document and keeps its claims. */
+const CONTACT_CTA = -2;
+const CONCLUSION_PREFIXES = ["ket luan", "loi ket", "tong ket", "tom lai", "doan ket"];
+function isConclusionHeading(heading: string): boolean {
+  const plain = heading.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase().trim().replace(/\s+/g, " ");
+  return CONCLUSION_PREFIXES.some((prefix) => plain.startsWith(prefix));
+}
+
+const NON_PRODUCT_TOPIC_RE = /^(?:mã|tiêu chuẩn|quy chuẩn|cách|hướng dẫn|kinh nghiệm|so sánh|phân biệt|kích thước|quy cách|định lượng|bảng|top\s+\d+|các loại|ưu nhược điểm|ứng dụng|tìm hiểu|giải thích|nguyên lý)\b|\b(?:fefco|là gì|nên chọn|bao nhiêu|ở đâu|như thế nào|có tốt không|khác nhau)\b/i;
+const PRINTABLE_PACKAGING_RE = /^(?:hộp|thùng|túi giấy|túi|khay|bao bì)\b/i;
+const PACKAGING_SUPPLY_RE = /^(?:băng keo|băng dính|màng|xốp|giấy|cuộn|túi khí|thanh nẹp|dây đai|hạt chống ẩm|tấm carton|bìa carton)\b/i;
+
+function defaultContactCta(focusKeyword: string): string {
+  const words = focusKeyword.trim().split(/\s+/).filter(Boolean);
+  const focus = words.length
+    ? words[0].length >= 2 && words[0] === words[0].toUpperCase()
+      ? words.join(" ")
+      : `${words[0][0].toLowerCase()}${words[0].slice(1)}${words.length > 1 ? ` ${words.slice(1).join(" ")}` : ""}`
+    : "";
+  if (focus && !NON_PRODUCT_TOPIC_RE.test(focus)) {
+    if (PACKAGING_SUPPLY_RE.test(focus)) {
+      return `Quý khách có nhu cầu đặt mua ${focus} số lượng lớn hoặc theo quy cách riêng hãy liên hệ với Hupuna để được tư vấn chất liệu, kích thước và nhận báo giá chi tiết.`;
+    }
+    if (PRINTABLE_PACKAGING_RE.test(focus)) {
+      return `Quý khách có nhu cầu đặt sản xuất và in ${focus} theo yêu cầu hãy liên hệ với Hupuna để được tư vấn quy cách, chất liệu, thiết kế và nhận báo giá chi tiết.`;
+    }
+  }
+  return "Quý khách đang cần tư vấn lựa chọn giải pháp bao bì, đặt sản xuất thùng hộp hoặc in ấn theo yêu cầu hãy liên hệ với Hupuna để được hỗ trợ quy cách, chất liệu và nhận báo giá chi tiết.";
+}
+
 function withText(doc: DraftDoc, index: number, text: string, claims?: Claims): DraftDoc {
+  if (index === CONTACT_CTA) return { ...doc, contactCta: text };
   const draft = index === INTRO ? { ...doc.draft, intro: text } : { ...doc.draft, sections: doc.draft.sections.map((s, i) => (i === index ? { ...s, text } : s)) };
   return {
     ...doc,
@@ -216,6 +246,7 @@ export const DraftEditor = memo(function DraftEditor({ detail, comparison, autoS
   function textAt(index: number) {
     const current = docRef.current;
     if (!current) return "";
+    if (index === CONTACT_CTA) return current.contactCta ?? defaultContactCta(current.draft.focusKeyword);
     return index === INTRO ? current.draft.intro : (current.draft.sections[index]?.text ?? "");
   }
 
@@ -823,13 +854,7 @@ export const DraftEditor = memo(function DraftEditor({ detail, comparison, autoS
   const fixAll = () => runFixStream(`${base}/draft/fix`, { ruleId: null, quote: null, expectedVersionId: detail.draftVersionId }, "fix");
   const dropMissing = () => runFixStream(`${base}/draft/drop-missing`, { quote: null }, "drop");
 
-const CONCLUSION_PREFIXES = ["ket luan", "loi ket", "tong ket", "tom lai", "doan ket"];
-function isConclusionHeading(heading: string): boolean {
-  const plain = heading.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase().trim().replace(/\s+/g, " ");
-  return CONCLUSION_PREFIXES.some((prefix) => plain.startsWith(prefix));
-}
-
-function part(index: number) {
+  function part(index: number) {
     const section = index === INTRO ? null : sections[index];
     const isClosing = Boolean(section && index === sections.length - 1 && section.level === 2 && isConclusionHeading(section.heading));
     const livePart = live[index];
@@ -1158,6 +1183,59 @@ function part(index: number) {
               </div>
             ))}
           </fieldset>
+
+          {doc && !drafting && (
+            <div className="flex flex-col gap-2 rounded-lg border border-line bg-raised/30 p-3.5">
+              <DraftSection
+                title="Lời kêu gọi liên hệ"
+                badge="CTA"
+                text={(doc.contactCta ?? defaultContactCta(doc.draft.focusKeyword)).replace(/\r\n?/g, "\n")}
+                incomplete={false}
+                busy={stream.busy || !doc}
+                preview={proposal?.index === CONTACT_CTA ? {
+                  ...proposal,
+                  before: proposal.before.replace(/\r\n?/g, "\n"),
+                  text: proposal.text.replace(/\r\n?/g, "\n"),
+                } : null}
+                change={(next) => setText(CONTACT_CTA, next)}
+                rewrite={() => { void aiEdit(CONTACT_CTA, "", "natural", null); }}
+                edit={(selection, action, instruction, span) => { void aiEdit(CONTACT_CTA, selection, action, instruction, span); }}
+                undo={undo?.index === CONTACT_CTA && undo.after === doc ? () => {
+                  if (docRef.current === undo.after) change(undo.before);
+                } : undefined}
+                editError={editError?.index === CONTACT_CTA ? editError.message : null}
+                selectionConflict={editError?.index === CONTACT_CTA ? editError.conflict : false}
+                accept={() => {
+                  if (doc && proposal?.done && proposal.index === CONTACT_CTA && proposal.before === textAt(CONTACT_CTA) && version.current === proposal.versionId && doc === docRef.current) {
+                    const after = withText(doc, CONTACT_CTA, proposal.text, proposal.claims);
+                    change(after);
+                    setUndo({ index: CONTACT_CTA, before: doc, after });
+                    setProposal(null);
+                  } else {
+                    setEditError({ index: CONTACT_CTA, message: "Mục này đã thay đổi. Hãy yêu cầu AI sửa lại." });
+                    setProposal(null);
+                  }
+                }}
+                discard={cancelEdit}
+              />
+              <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-muted">
+                <span className="font-mono">[content_contact_form]</span>
+                {doc.contactCta !== undefined && (
+                  <button
+                    type="button"
+                    className="link text-xs"
+                    onClick={() => {
+                      const next = { ...doc };
+                      delete next.contactCta;
+                      change(next);
+                    }}
+                  >
+                    Về mặc định
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
 
           {doc && !drafting && (
             <section id={partId("faq")} className="flex scroll-mt-48 flex-col gap-3">

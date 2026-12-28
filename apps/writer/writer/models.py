@@ -363,10 +363,11 @@ class DraftLink(Camel):
 
 class DraftDoc(Camel):
     auto_fixed: dict | None = None
-    omit_when_none = ("generation_mode", "link_suggestions", "auto_fixed")
+    omit_when_none = ("generation_mode", "link_suggestions", "auto_fixed", "contact_cta")
     draft: ArticleDraft
     faq: list[FaqItem]
     incomplete: list[int]
+    contact_cta: str | None = None
     links: list[DraftLink] = Field(default_factory=list)
     generation_mode: Literal["mock"] | None = None
     # Link suggestions made right after writing; valid only for the version they name.
@@ -751,7 +752,7 @@ class DraftEditRange(Camel):
 class DraftAiEdit(Camel):
     omit_when_none = ("range", "placeholder")
     placeholder: str | None = Field(default=None, min_length=1)
-    section_index: int = Field(ge=-1)
+    section_index: int = Field(ge=-2)
     selection: str | None = Field(min_length=1)
     range: DraftEditRange | None = None
     action: Literal["shorter", "longer", "simpler", "natural", "custom", "fill"]

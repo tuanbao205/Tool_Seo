@@ -13,12 +13,14 @@ import {
   WpPublishMatchesSchema,
   WpPublishPageSchema,
   WpPublishRecordSchema,
+  WpSiteCredentialsResponseSchema,
   WpSiteSchema,
   type CheckWpKeywords,
   type CheckWpKeywordsResponse,
   type CreateWpCampaign,
   type CreateWpSite,
   type RecordWpPublish,
+  type SaveWpSiteCredentials,
   type SyncWpPublishStatus,
   type UpdateWpCampaign,
   type UpdateWpSite,
@@ -29,12 +31,19 @@ import {
   type WpPublishPage,
   type WpPublishRecord,
   type WpSite,
+  type WpSiteCredentialsResponse,
 } from '@seo/shared';
 import { randomUUID } from 'node:crypto';
 import type { Collection, Db, Filter } from 'mongodb';
+import { ENV, type Env } from '../../core/config/env';
 import { MONGO } from '../../core/db/mongo.module';
+import { open, seal } from '../../core/llm/secret-box';
 
-type WpSiteDoc = { _id: string } & Omit<WpSite, 'id' | 'publishedCount'>;
+type WpSiteDoc = {
+  _id: string;
+  credUser?: string | null;
+  credPasswordSealed?: string | null;
+} & Omit<WpSite, 'id' | 'publishedCount' | 'hasSharedCred' | 'sharedUser'>;
 type WpPublishDoc = {
   _id: string;
   focusKeywordNorm: string;
@@ -73,8 +82,14 @@ function escapeRegex(value: string): string {
 }
 
 function toSiteDto(doc: WpSiteDoc, publishedCount = 0): WpSite {
-  const { _id, ...rest } = doc;
-  return WpSiteSchema.parse({ id: _id, ...rest, publishedCount });
+  const { _id, credUser, credPasswordSealed, ...rest } = doc;
+  return WpSiteSchema.parse({
+    id: _id,
+    ...rest,
+    hasSharedCred: Boolean(credUser && credPasswordSealed),
+    sharedUser: credUser ?? null,
+    publishedCount,
+  });
 }
 
 function toPublishDto(doc: WpPublishDoc): WpPublishRecord {
@@ -95,7 +110,10 @@ export class WordpressService implements OnModuleInit {
   private readonly campaigns: Collection<WpCampaignDoc>;
   private readonly writerArticles: Collection<{ _id: number; campaign_only?: boolean }>;
 
-  constructor(@Inject(MONGO) db: Db) {
+  constructor(
+    @Inject(MONGO) db: Db,
+    @Inject(ENV) private readonly env: Env,
+  ) {
     this.sites = db.collection<WpSiteDoc>('wp_sites');
     this.publishes = db.collection<WpPublishDoc>('wp_publishes');
     this.campaigns = db.collection<WpCampaignDoc>('wp_campaigns');
@@ -229,6 +247,65 @@ export class WordpressService implements OnModuleInit {
       throw new NotFoundException(`Không tìm thấy website ${id}`);
     }
     return { deleted: true, id };
+  }
+
+  async listSiteCredentials(): Promise<WpSiteCredentialsResponse> {
+    const docs = await this.sites
+      .find({
+        credUser: { $type: 'string', $ne: '' },
+        credPasswordSealed: { $type: 'string', $ne: '' },
+      })
+      .toArray();
+    const items = [];
+    for (const doc of docs) {
+      if (!doc.credUser || !doc.credPasswordSealed) continue;
+      const password = open(doc.credPasswordSealed, this.env.API_KEY);
+      if (!password) continue;
+      items.push({
+        siteUrl: doc.siteUrl,
+        user: doc.credUser,
+        password,
+      });
+    }
+    return WpSiteCredentialsResponseSchema.parse({ items });
+  }
+
+  async saveSiteCredentials(
+    body: SaveWpSiteCredentials,
+  ): Promise<{ saved: number }> {
+    const now = new Date().toISOString();
+    let saved = 0;
+    for (const item of body.items) {
+      const origin = normalizeWpOrigin(item.siteUrl);
+      const sealed = seal(item.password.trim(), this.env.API_KEY);
+      const res = await this.sites.updateOne(
+        { siteUrl: origin },
+        {
+          $set: {
+            credUser: item.user.trim(),
+            credPasswordSealed: sealed,
+            updatedAt: now,
+          },
+        },
+      );
+      if (res.matchedCount > 0) saved += 1;
+    }
+    return { saved };
+  }
+
+  async removeSiteCredential(siteUrl: string): Promise<{ removed: boolean }> {
+    const origin = normalizeWpOrigin(siteUrl);
+    const res = await this.sites.updateOne(
+      { siteUrl: origin },
+      {
+        $set: {
+          credUser: null,
+          credPasswordSealed: null,
+          updatedAt: new Date().toISOString(),
+        },
+      },
+    );
+    return { removed: res.matchedCount > 0 };
   }
 
   async listPublishes(params: {

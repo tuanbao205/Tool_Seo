@@ -14,6 +14,7 @@ import {
   CreateWpCampaignSchema,
   CreateWpSiteSchema,
   RecordWpPublishSchema,
+  SaveWpSiteCredentialsSchema,
   SyncWpPublishStatusSchema,
   UpdateWpCampaignSchema,
   UpdateWpSiteSchema,
@@ -57,6 +58,26 @@ export class WordpressController {
   @Delete('sites/:id')
   removeSite(@Param('id') id: string) {
     return this.service.removeSite(id);
+  }
+
+  @Get('credentials')
+  listCredentials() {
+    return this.service.listSiteCredentials();
+  }
+
+  @Post('credentials')
+  saveCredentials(@Body() body: unknown) {
+    return this.service.saveSiteCredentials(
+      parseBody(SaveWpSiteCredentialsSchema, body),
+    );
+  }
+
+  @Delete('credentials')
+  removeCredential(@Query('siteUrl') siteUrl?: string) {
+    if (!siteUrl?.trim()) {
+      throw new BadRequestException('Thiếu tham số siteUrl');
+    }
+    return this.service.removeSiteCredential(siteUrl);
   }
 
   @Get('publishes')

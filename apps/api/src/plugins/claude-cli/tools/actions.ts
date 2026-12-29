@@ -1678,4 +1678,10 @@ export const NOT_OFFERED: Record<string, string> = {
     'Trình duyệt của người dùng ghi nhận sau khi đẩy bài trực tiếp bằng Mật khẩu ứng dụng',
   'POST /wordpress/publishes/sync':
     'Trình duyệt của người dùng gửi kết quả kiểm tra trạng thái trực tiếp từ WordPress',
+  'GET /wordpress/credentials':
+    'Chứa Mật khẩu ứng dụng WordPress dùng chung đã mã hóa, không đi qua cuộc trò chuyện Claude',
+  'POST /wordpress/credentials':
+    'Lưu Mật khẩu ứng dụng WordPress đã mã hóa từ giao diện Quản lý Website',
+  'DELETE /wordpress/credentials':
+    'Gỡ Mật khẩu ứng dụng WordPress dùng chung từ giao diện Quản lý Website',
 };

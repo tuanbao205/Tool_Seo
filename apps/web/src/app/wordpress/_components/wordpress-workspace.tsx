@@ -10,7 +10,7 @@ import {
 import { useCallback, useEffect, useState } from "react";
 import { z } from "zod";
 import { callBe, errorMessage } from "@/lib/be-client";
-import { useWpSiteCreds } from "@/lib/wp-sites";
+import { syncLocalCredsToServer, useWpSiteCreds } from "@/lib/wp-sites";
 import { SlidingTabs } from "../../_components/sliding-tabs";
 import { button, primary, Problem, Shell } from "../../_components/ui";
 import { SitesTab } from "./sites-tab";
@@ -39,6 +39,8 @@ export function WordpressWorkspace() {
 
   const [createSiteOpen, setCreateSiteOpen] = useState(false);
   const [refreshTick, setRefreshTick] = useState(0);
+  const [syncingShared, setSyncingShared] = useState(false);
+  const [syncNotice, setSyncNotice] = useState<string | null>(null);
   const { creds, getCred, saveCred, removeCred } = useWpSiteCreds();
 
   const triggerRefresh = useCallback(() => {
@@ -102,7 +104,28 @@ export function WordpressWorkspace() {
   }, [searchInput]);
 
   const connectedCount = sites.filter((s) => Boolean(getCred(s.siteUrl))).length;
+  const sharedCount = sites.filter((s) => s.hasSharedCred).length;
+  const unsyncedLocalCreds = sites
+    .filter((s) => !s.hasSharedCred)
+    .map((s) => getCred(s.siteUrl))
+    .filter((c): c is NonNullable<typeof c> => Boolean(c));
   const totalPublished = publishes?.counts.total ?? sites.reduce((sum, s) => sum + s.publishedCount, 0);
+
+  async function handleSyncLocalToShared() {
+    if (unsyncedLocalCreds.length === 0) return;
+    setSyncingShared(true);
+    setSyncNotice(null);
+    setSitesError(null);
+    try {
+      const saved = await syncLocalCredsToServer(unsyncedLocalCreds);
+      setSyncNotice(`Đã mã hóa và đồng bộ ${saved} kết nối website lên hệ thống chung. Người khác mở vào sẽ tự kết nối sẵn.`);
+      triggerRefresh();
+    } catch (cause) {
+      setSitesError(errorMessage(cause));
+    } finally {
+      setSyncingShared(false);
+    }
+  }
 
   return (
     <Shell
@@ -139,11 +162,13 @@ export function WordpressWorkspace() {
           </span>
         </div>
         <div className="card flex flex-col gap-1">
-          <span className="text-xs text-muted">Đã kết nối trên máy này</span>
+          <span className="text-xs text-muted">Đã kết nối sẵn sàng</span>
           <span className="text-2xl font-semibold tabular-nums text-text">
             {connectedCount}/{sites.length}
           </span>
-          <span className="text-xs text-muted">Mật khẩu ứng dụng giữ riêng ở trình duyệt</span>
+          <span className="text-xs text-muted">
+            {sharedCount}/{sites.length} đã lưu mã hóa dùng chung cho cả team
+          </span>
         </div>
         <div className="card flex flex-col gap-1">
           <span className="text-xs text-muted">Tổng bài đã đẩy</span>
@@ -172,6 +197,30 @@ export function WordpressWorkspace() {
       </div>
 
       {sitesError && <Problem message={sitesError} retry={triggerRefresh} />}
+
+      {unsyncedLocalCreds.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-raised/50 px-4 py-3 text-sm">
+          <p className="text-muted">
+            Có <strong className="font-semibold text-text">{unsyncedLocalCreds.length} website</strong> đã kết nối trên trình duyệt này nhưng chưa lưu lên hệ thống chung cho cả team.
+          </p>
+          <button
+            type="button"
+            className={`${primary} btn-sm`}
+            disabled={syncingShared}
+            onClick={() => void handleSyncLocalToShared()}
+          >
+            {syncingShared
+              ? "Đang đồng bộ…"
+              : `Đồng bộ ${unsyncedLocalCreds.length} kết nối lên hệ thống chung`}
+          </button>
+        </div>
+      )}
+
+      {syncNotice && (
+        <p role="status" className="rounded-lg bg-ok/10 px-3 py-2 text-xs text-ok">
+          {syncNotice}
+        </p>
+      )}
 
       {tab === "sites" ? (
         <SitesTab

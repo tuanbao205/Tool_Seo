@@ -26,6 +26,8 @@ export const WpSiteSchema = z.object({
   forceDraft: z.boolean().nullable().default(null),
   defaultCategory: z.number().int().min(0).nullable().default(null),
   lastCheckedAt: z.string().nullable().default(null),
+  hasSharedCred: z.boolean().default(false),
+  sharedUser: z.string().nullable().default(null),
   publishedCount: z.number().int().min(0).default(0),
   createdAt: z.string(),
   updatedAt: z.string(),
@@ -235,3 +237,20 @@ export const SuggestSubKeywordsResponseSchema = z.object({
   items: z.array(SubKeywordSuggestionSchema),
 });
 export type SuggestSubKeywordsResponse = z.infer<typeof SuggestSubKeywordsResponseSchema>;
+
+export const WpSiteCredentialSchema = z.object({
+  siteUrl: z.string().trim().min(4).max(300),
+  user: z.string().trim().min(1).max(160),
+  password: z.string().trim().min(1).max(160),
+});
+export type WpSiteCredential = z.infer<typeof WpSiteCredentialSchema>;
+
+export const SaveWpSiteCredentialsSchema = z.object({
+  items: z.array(WpSiteCredentialSchema).min(1).max(50),
+});
+export type SaveWpSiteCredentials = z.infer<typeof SaveWpSiteCredentialsSchema>;
+
+export const WpSiteCredentialsResponseSchema = z.object({
+  items: z.array(WpSiteCredentialSchema),
+});
+export type WpSiteCredentialsResponse = z.infer<typeof WpSiteCredentialsResponseSchema>;

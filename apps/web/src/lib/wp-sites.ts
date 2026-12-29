@@ -1,8 +1,18 @@
 // Multi-site WordPress client helpers: per-site browser credentials, public bridge ping, and post status sync.
-import type { WpPostStatus, WpSiteRole } from "@seo/shared";
-import { useSyncExternalStore } from "react";
+import {
+  WpSiteCredentialsResponseSchema,
+  type WpPostStatus,
+  type WpSiteRole,
+} from "@seo/shared";
+import { useEffect, useSyncExternalStore } from "react";
 import { z } from "zod";
 import { callWebsite, type WebsiteLogin } from "@/app/writing/[id]/_utils/website-login";
+import { callBe } from "@/lib/be-client";
+
+const SaveCredsResultSchema = z.object({ saved: z.number().int().min(0) });
+const RemoveCredResultSchema = z.object({ removed: z.boolean() });
+let sharedCredsHydrated = false;
+let sharedCredsLoading: Promise<void> | null = null;
 
 const CREDS_KEY = "seo.wp-site-creds";
 const LEGACY_LOGIN_KEY = "seo.wp-publish-login";
@@ -127,9 +137,57 @@ export function parseCredsMap(raw: string): Record<string, WebsiteLogin> {
   }
 }
 
+export async function syncLocalCredsToServer(items: WebsiteLogin[]): Promise<number> {
+  if (items.length === 0) return 0;
+  const payload = items.map((item) => ({
+    siteUrl: normalizeWpSiteOrigin(item.siteUrl),
+    user: item.user.trim(),
+    password: item.password.trim(),
+  }));
+  const res = await callBe(SaveCredsResultSchema, "wordpress/credentials", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ items: payload }),
+  });
+  return res.saved;
+}
+
+function hydrateSharedCredsOnce(): void {
+  if (typeof window === "undefined" || sharedCredsHydrated || sharedCredsLoading) return;
+  sharedCredsLoading = callBe(WpSiteCredentialsResponseSchema, "wordpress/credentials")
+    .then((res) => {
+      sharedCredsHydrated = true;
+      if (res.items.length === 0) return;
+      const current = parseCredsMap(readCredsRaw());
+      let changed = false;
+      const merged: Record<string, WebsiteLogin> = { ...current };
+      for (const item of res.items) {
+        try {
+          const origin = normalizeWpSiteOrigin(item.siteUrl);
+          const existing = merged[origin];
+          if (!existing || existing.user !== item.user || existing.password !== item.password) {
+            merged[origin] = { siteUrl: origin, user: item.user, password: item.password };
+            changed = true;
+          }
+        } catch {
+          // ignore malformed url
+        }
+      }
+      if (changed) writeCredsMap(merged);
+    })
+    .catch(() => undefined)
+    .finally(() => {
+      sharedCredsLoading = null;
+    });
+}
+
 export function useWpSiteCreds() {
   const raw = useSyncExternalStore(subscribe, readCredsRaw, () => "{}");
   const creds = parseCredsMap(raw);
+
+  useEffect(() => {
+    hydrateSharedCredsOnce();
+  }, []);
 
   const getCred = (siteUrl: string | null | undefined): WebsiteLogin | null => {
     if (!siteUrl) return null;
@@ -143,8 +201,10 @@ export function useWpSiteCreds() {
 
   const saveCred = (login: WebsiteLogin) => {
     const origin = normalizeWpSiteOrigin(login.siteUrl);
-    const next = { ...creds, [origin]: { ...login, siteUrl: origin } };
+    const clean = { ...login, siteUrl: origin };
+    const next = { ...creds, [origin]: clean };
     writeCredsMap(next);
+    void syncLocalCredsToServer([clean]).catch(() => undefined);
   };
 
   const removeCred = (siteUrl: string) => {
@@ -152,6 +212,11 @@ export function useWpSiteCreds() {
     const next = { ...creds };
     delete next[origin];
     writeCredsMap(next);
+    void callBe(
+      RemoveCredResultSchema,
+      `wordpress/credentials?siteUrl=${encodeURIComponent(origin)}`,
+      { method: "DELETE" },
+    ).catch(() => undefined);
   };
 
   return { creds, getCred, saveCred, removeCred };

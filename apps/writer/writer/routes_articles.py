@@ -271,6 +271,7 @@ def _write_in_background(
         lambda: drafts.generate(article_id, user),
         s.series_turn,
         lambda: _outlines(request).fix(article_id, user),
+        outline_turn=s.outline_turn,
     )
     if ai_model:
         events = stream_with_model(ai_model.provider_id, ai_model.model, events)
@@ -464,6 +465,7 @@ def create_from_outline(request: Request, body: ArticleFromOutline, user: str = 
             lambda: drafts.generate(article_id, user),
             s.series_turn,
             lambda: _outlines(request).fix(article_id, user),
+            outline_turn=s.outline_turn,
         ),
     )
     start_run(s.store, article_id, gen)

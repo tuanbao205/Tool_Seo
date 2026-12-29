@@ -83,3 +83,41 @@ def test_a_repeated_keyword_creates_nothing(client, store):
     got = client.post("/writing/articles/many", json={"articles": [FORM, FORM | {"focusKeyword": " Thùng  carton"}]}, headers=HEADERS)
     assert got.status_code == 400
     assert store.list_articles(None, None) == []
+
+
+def test_pipeline_runs_next_outline_while_previous_article_is_drafting():
+    """Article 2 starts outlining immediately while article 1 is still writing its draft."""
+    outline_turn = threading.Semaphore(1)
+    draft_turn = threading.Semaphore(1)
+    art1_draft_started = threading.Event()
+    art2_outline_started = threading.Event()
+    overlap_confirmed = threading.Event()
+
+    def art1_outline():
+        yield event("done", {})
+
+    def art1_draft():
+        art1_draft_started.set()
+        # Hold draft stage until article 2 proves it entered outline concurrently.
+        if art2_outline_started.wait(timeout=3):
+            overlap_confirmed.set()
+        yield event("done", {})
+
+    def art2_outline():
+        assert art1_draft_started.wait(timeout=3)
+        art2_outline_started.set()
+        yield event("done", {})
+
+    def art2_draft():
+        yield event("done", {})
+
+    t1 = threading.Thread(target=lambda: list(write_whole(art1_outline(), lambda: None, art1_draft, draft_turn, outline_turn=outline_turn)))
+    t2 = threading.Thread(target=lambda: list(write_whole(art2_outline(), lambda: None, art2_draft, draft_turn, outline_turn=outline_turn)))
+    t1.start()
+    t2.start()
+    t1.join(timeout=5)
+    t2.join(timeout=5)
+
+    assert overlap_confirmed.is_set(), "Article 2 should outline while article 1 is drafting"
+    assert outline_turn.acquire(blocking=False)
+    assert draft_turn.acquire(blocking=False)

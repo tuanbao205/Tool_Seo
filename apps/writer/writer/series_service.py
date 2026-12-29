@@ -100,13 +100,71 @@ def write_article(outline: Iterator[str] | None, approve: Callable[[], None], dr
     yield from draft()
 
 
+def _wait_turn(turn: threading.Semaphore, waiting_message: str) -> Iterator[str]:
+    if not turn.acquire(blocking=False):
+        yield event("status", {"message": waiting_message})
+        while not turn.acquire(timeout=5):
+            yield event("status", {"message": waiting_message})
+
+
 def write_whole(outline: Iterator[str], approve: Callable[[], None], draft: Callable[[], Iterator[str]],
-                turn: threading.Semaphore, repair: Callable[[], Iterator[str]] | None = None) -> Iterator[str]:
-    """write_article cho các bài cùng loạt: viết lần lượt."""
-    yield event("status", {"message": "Đang chờ bài trước viết xong"})
-    while not turn.acquire(timeout=5):
-        yield event("status", {"message": "Đang chờ bài trước viết xong"})
+                turn: threading.Semaphore, repair: Callable[[], Iterator[str]] | None = None,
+                outline_turn: threading.Semaphore | None = None) -> Iterator[str]:
+    """write_article cho các bài cùng loạt.
+
+    Khi có `outline_turn` riêng, các bài chạy gối đầu (pipeline):
+    bài 1 chuyển sang viết thân bài (`turn`) thì bài 2 lập dàn ý (`outline_turn`) song song ngay.
+    """
+    if outline_turn is None or outline_turn is turn:
+        yield from _wait_turn(turn, "Đang chờ bài trước viết xong")
+        try:
+            yield from write_article(outline, approve, draft, repair)
+        finally:
+            turn.release()
+        return
+
+    # Stage 1: Outline + approve (with optional repair) under outline_turn.
+    failed = False
+
+    def pass_on(events: Iterator[str]) -> Iterator[str]:
+        nonlocal failed
+        with closing(events):
+            for item in events:
+                if item.startswith("event: done\n"):
+                    continue
+                failed = item.startswith("event: error\n")
+                yield item
+                if failed:
+                    return
+
+    yield from _wait_turn(outline_turn, "Đang chờ bài trước lập dàn ý xong")
+    outline_ok = False
     try:
-        yield from write_article(outline, approve, draft, repair)
+        yield from pass_on(outline)
+        if not failed:
+            try:
+                approve()
+                outline_ok = True
+            except ApiError:
+                if repair is None:
+                    yield event("error", {"message": OUTLINE_NEEDS_USER})
+                else:
+                    yield from pass_on(repair())
+                    if not failed:
+                        try:
+                            approve()
+                            outline_ok = True
+                        except ApiError:
+                            yield event("error", {"message": OUTLINE_NEEDS_USER})
+    finally:
+        outline_turn.release()
+
+    if not outline_ok:
+        return
+
+    # Stage 2: Draft writing under draft turn (next article can already generate its outline).
+    yield from _wait_turn(turn, "Đã xong dàn ý, đang chờ lượt viết thân bài")
+    try:
+        yield from draft()
     finally:
         turn.release()

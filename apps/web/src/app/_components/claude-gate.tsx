@@ -51,7 +51,7 @@ export function ClaudeGate() {
     >
       <div className="flex w-full max-w-sm flex-col gap-3 card shadow-lg">
         <h2 className="text-lg">Mở Claude của bạn</h2>
-        <p className="text-sm text-muted">Phần {FLOW_WORK[flow]} đang chọn Claude chạy bằng gói thuê bao riêng của bạn. Nhập mật khẩu trang Trợ lý riêng, một lần cho tới khi đóng tab.</p>
+        <p className="text-sm text-muted">Phần {FLOW_WORK[flow]} đang chọn Claude chạy bằng gói thuê bao riêng của bạn. Nhập mật khẩu trang Trợ lý riêng một lần để lưu trên trình duyệt này.</p>
         <PasswordForm
           onOpen={(password) => {
             savedPassword.set(password);

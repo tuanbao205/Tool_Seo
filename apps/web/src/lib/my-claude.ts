@@ -24,14 +24,28 @@ function write(store: "localStorage" | "sessionStorage", key: string, value: str
   }
 }
 
+function remove(store: "localStorage" | "sessionStorage", key: string) {
+  try {
+    window[store].removeItem(key);
+  } catch {
+    /* ignore */
+  }
+}
+
 // Headers carry only ASCII.
 export const ownerHeaders = (password: string) => ({ "x-admin-password": encodeURIComponent(password) });
 
-/** Forgotten when the tab closes. */
+/** Remembered across tabs in this browser until the user locks it in Trợ lý riêng. */
 export const savedPassword = {
-  get: () => read("sessionStorage", PASSWORD),
+  get: () => read("localStorage", PASSWORD) || read("sessionStorage", PASSWORD),
   set: (value: string) => {
-    write("sessionStorage", PASSWORD, value);
+    if (value) {
+      write("localStorage", PASSWORD, value);
+      remove("sessionStorage", PASSWORD);
+    } else {
+      remove("localStorage", PASSWORD);
+      remove("sessionStorage", PASSWORD);
+    }
     window.dispatchEvent(new Event(CHANGED));
   },
 };
@@ -48,7 +62,11 @@ export const myClaude = {
   },
   subscribe(listener: () => void) {
     window.addEventListener(CHANGED, listener);
-    return () => window.removeEventListener(CHANGED, listener);
+    window.addEventListener("storage", listener);
+    return () => {
+      window.removeEventListener(CHANGED, listener);
+      window.removeEventListener("storage", listener);
+    };
   },
 };
 
@@ -70,7 +88,7 @@ export function myClaudeHeaders(path: string): Record<string, string> {
 
 /** The calls that make the AI work. */
 const STARTS_AI: Record<ClaudeFlow, RegExp> = {
-  writing: /\/(series|generate|regenerate|suggest|ai-edit|chat|fix|review|ideas|images|find|understanding|drop-missing|generate-text|ask|many|suggestions|stress-test|\d+\/write)$/,
+  writing: /\/(series|generate|regenerate|suggest|suggest-subkeywords|ai-edit|chat|fix|review|ideas|images|find|understanding|drop-missing|generate-text|ask|many|suggestions|stress-test|\d+\/write)$/,
   research: /^research\/runs(\/\d+\/(rerun|resume|assign|map|locations))?$/,
   competitors: /^competitors\/runs\/\d+\/(serp|domain-keywords|domains|select|comparison|insights|rerun|reading|candidates\/extract|reference-outline(\/ai-edit)?|semantic-keywords\/generate|reviews)$/,
 };

@@ -1,9 +1,11 @@
 <?php
 /**
  * Plugin Name: Hupuna SEO Tool Bridge
+ * Plugin URI: https://tool-seo-web.vercel.app
  * Description: Mở REST API cho Rank Math SEO (Title, Description, Focus Keyword), CORS an toàn và trang Cài đặt để Tool SEO đẩy bản nháp bài viết bằng Mật khẩu ứng dụng.
  * Version: 1.1.0
- * Author: Hupuna SEO Team
+ * Author: Hupuna
+ * Author URI: https://hupuna.com
  * Requires at least: 5.6
  * Requires PHP: 7.4
  */

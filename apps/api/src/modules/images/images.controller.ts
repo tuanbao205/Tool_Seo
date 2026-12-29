@@ -70,7 +70,7 @@ export class ImagesController {
 
   @Post('suggestions')
   async suggest(
-    @Body() body: { topic?: string },
+    @Body() body: { topic?: string; provider?: 'default' | 'gemini' },
     @Headers('x-claude-model') claudeModel?: string,
     @Headers('x-admin-password') password?: string,
   ) {
@@ -88,7 +88,7 @@ export class ImagesController {
           // The owner's own Claude; its password is checked when the Writer calls it.
           ...(claudeModel && password && { 'x-claude-model': claudeModel, 'x-admin-password': password }),
         },
-        body: JSON.stringify({ topic }),
+        body: JSON.stringify({ topic, provider: body.provider ?? 'default' }),
         signal: AbortSignal.timeout(180000),
       });
     } catch (error) {

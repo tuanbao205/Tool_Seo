@@ -97,7 +97,7 @@ export default function ImagesPage() {
     return () => window.clearTimeout(timer);
   }, [loadImages]);
 
-  async function suggestScenes() {
+  async function suggestScenes(provider: "default" | "gemini" = "default") {
     setSuggesting(true);
     setError(null);
     setSuggestions([]);
@@ -105,7 +105,7 @@ export default function ImagesPage() {
       const result = await callBe(ImageSuggestionsSchema, "images/suggestions", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ topic }),
+        body: JSON.stringify({ topic, provider }),
       });
       setBrief(result.brief);
       setSuggestions(result.suggestions);
@@ -179,6 +179,7 @@ export default function ImagesPage() {
       const references = await Promise.all(referenceFiles.map((file) => window.MuseExtension!.fileToReference(file)));
       await createMuseImages(prompt.trim(), count, references);
     } catch (cause) {
+      setImageProgress(null);
       setError(errorMessage(cause));
     } finally {
       setLoading(false);
@@ -191,6 +192,7 @@ export default function ImagesPage() {
     try {
       await createMuseImages(suggestion.description, 1);
     } catch (cause) {
+      setImageProgress(null);
       setError(errorMessage(cause));
     } finally {
       setLoading(false);
@@ -219,6 +221,7 @@ export default function ImagesPage() {
       await refreshAfterMuseSave();
       setImageProgress({ message: "Đã tạo và lưu phiên bản chỉnh sửa.", percent: 100 });
     } catch (cause) {
+      setImageProgress(null);
       setError(errorMessage(cause));
     } finally {
       setLoading(false);
@@ -274,8 +277,11 @@ export default function ImagesPage() {
           </label>
           <div className="flex flex-wrap items-center gap-2">
             <ModelPicker compact disabled={suggesting} />
-            <button className={primary} type="button" disabled={suggesting || loading || topic.trim().length < 3} onClick={suggestScenes}>
+            <button className={primary} type="button" disabled={suggesting || loading || topic.trim().length < 3} onClick={() => void suggestScenes()}>
               {suggesting ? "AI đang lên ý tưởng…" : "AI tạo brief và gợi ý cảnh ảnh"}
+            </button>
+            <button className={button} type="button" disabled={suggesting || loading || topic.trim().length < 3} onClick={() => void suggestScenes("gemini")}>
+              {suggesting ? "Gemini đang xử lý…" : "Chạy riêng bằng Gemini của tôi"}
             </button>
           </div>
           {suggesting && <TaskLoading label="AI đang viết brief và đề xuất các cảnh ảnh…" />}
@@ -349,9 +355,17 @@ export default function ImagesPage() {
       </div>
 
       {imageProgress && (
-        <Card title="Tiến độ tạo ảnh bằng Muse">
-          <p className="text-sm" role="status">{imageProgress.message}</p>
-          <progress className="mt-2 w-full" value={imageProgress.percent} max={100} aria-label="Tiến độ tạo ảnh" />
+        <Card title={loading ? "Đang xử lý ảnh bằng Muse" : "Ảnh đã sẵn sàng"}>
+          {loading ? (
+            <TaskLoading label={imageProgress.message} progress={imageProgress.percent} />
+          ) : (
+            <div className="flex flex-col gap-2">
+              <p className="text-sm text-ok" role="status">{imageProgress.message}</p>
+              <div className="progress" role="progressbar" aria-label="Tiến độ tạo ảnh" aria-valuemin={0} aria-valuemax={100} aria-valuenow={100}>
+                <div className="progress-fill" style={{ width: "100%" }} />
+              </div>
+            </div>
+          )}
         </Card>
       )}
 

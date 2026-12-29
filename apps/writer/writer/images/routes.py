@@ -15,7 +15,7 @@ from writer.images.find import FoundImages
 from writer.images.muse2api import _image_mime
 from writer.images.muse_worker import MAX_BYTES
 from writer.images.service import ImageService
-from writer.llm import LlmError
+from writer.llm import LlmError, use_model
 from writer.models import ArticleDetail, Camel, ImageIdea
 from writer.prompts import load_prompt
 from writer.routes_articles import User, _held
@@ -56,6 +56,7 @@ class StandaloneEditRequest(Camel):
 
 class StandaloneSuggestionRequest(Camel):
     topic: str = Field(min_length=3, max_length=2000)
+    provider: Literal["default", "gemini"] = "default"
 
 
 class StandaloneImageSuggestion(Camel):
@@ -71,15 +72,18 @@ class StandaloneSuggestionResponse(Camel):
 @standalone_router.post("/suggestions")
 def suggest_standalone_scenes(request: Request, body: StandaloneSuggestionRequest,
                               user: str = User) -> dict:
+    if body.provider == "gemini" and "gemini" not in request.app.state.llm.extra_clients:
+        raise ApiError(503, "GEMINI_NOT_CONFIGURED", "Chưa cấu hình GEMINI_API_KEY trong apps/api/.env.")
     try:
-        result = request.app.state.llm.json_call(
-            "standalone-images",
-            load_prompt("image-library", task="image-ideas"),
-            [],
-            tagged("chu_de", body.topic.strip()),
-            StandaloneSuggestionResponse,
-            2200,
-        )
+        with use_model("gemini", "gemini-2.5-flash") if body.provider == "gemini" else use_model(None, None):
+            result = request.app.state.llm.json_call(
+                "standalone-images",
+                load_prompt("image-library", task="image-ideas"),
+                [],
+                tagged("chu_de", body.topic.strip()),
+                StandaloneSuggestionResponse,
+                2200,
+            )
     except LlmError as error:
         raise ApiError(502, "IMAGE_IDEAS_FAILED", str(error)) from error
     return result.model_dump(by_alias=True)

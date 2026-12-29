@@ -15,6 +15,33 @@ const envSchema = z
         (value) => value === '' || value.length >= 32,
         'AUTH_SECRET must be at least 32 characters',
       ),
+    AUTH_ACCESS_SECRET: z
+      .string()
+      .default('')
+      .refine(
+        (value) => value === '' || value.length >= 32,
+        'AUTH_ACCESS_SECRET must be at least 32 characters',
+      ),
+    INTERNAL_JWT_SECRET: z
+      .string()
+      .default('')
+      .refine(
+        (value) => value === '' || value.length >= 32,
+        'INTERNAL_JWT_SECRET must be at least 32 characters',
+      ),
+    AUTH_ACCESS_TTL_SECONDS: z.coerce.number().int().min(30).max(86_400).default(900),
+    AUTH_REFRESH_TTL_SECONDS: z.coerce
+      .number()
+      .int()
+      .min(300)
+      .max(7_776_000)
+      .default(604_800),
+    AUTH_REGISTRATION_MODE: z
+      .enum(['pending_approval', 'invite_code', 'closed', 'open'])
+      .default('pending_approval'),
+    AUTH_INVITE_CODE: z.string().default(''),
+    AUTH_ALLOWED_EMAIL_DOMAINS: z.string().default(''),
+    AUTH_USERS: z.string().default(''),
     // Password of the AI settings page. Empty = the page stays locked.
     ADMIN_PASSWORD: z
       .string()
@@ -117,11 +144,14 @@ const envSchema = z
       .default('nvidia/nemotron-3.5-super-vl:free'),
   })
   .superRefine((value, context) => {
-    if (value.AUTH_ENABLED && value.AUTH_SECRET === '') {
+    const hasAccessSecret = value.AUTH_ACCESS_SECRET !== '' || value.AUTH_SECRET !== '';
+    const hasInternalSecret = value.INTERNAL_JWT_SECRET !== '' || value.AUTH_SECRET !== '';
+    if (value.AUTH_ENABLED && (!hasAccessSecret || !hasInternalSecret)) {
       context.addIssue({
         code: 'custom',
         path: ['AUTH_SECRET'],
-        message: 'AUTH_SECRET is required when AUTH_ENABLED=true',
+        message:
+          'AUTH_SECRET (or both AUTH_ACCESS_SECRET and INTERNAL_JWT_SECRET) is required when AUTH_ENABLED=true',
       });
     }
   });

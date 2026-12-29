@@ -17,9 +17,14 @@ export class WriterProxyController {
     const gone = new AbortController();
     res.on('close', () => gone.abort());
 
+    const verifiedEmail = (req as Request & { userEmail?: string | null })
+      .userEmail;
+    const headerEmail = this.env.AUTH_ENABLED
+      ? undefined
+      : req.headers['x-user-email'];
     const headers: Record<string, string> = {
       'x-internal-key': this.env.API_KEY,
-      'x-user-email': String(req.headers['x-user-email'] ?? 'local@seo-tool'),
+      'x-user-email': String(verifiedEmail ?? headerEmail ?? 'local@seo-tool'),
     };
     // The owner picked their own Claude for this request; the plugin checks the password when the Writer calls it.
     for (const name of ['x-claude-model', 'x-admin-password'])

@@ -16,6 +16,7 @@ export * from "./article-frames";
 export * from "./external-links";
 export * from "./claude-cli.schema";
 export * from "./claude-skill.schema";
+export * from "./auth.schema";
 export * from "./jwt";
 export * from "./spelling";
 export * from "./wordpress.schema";

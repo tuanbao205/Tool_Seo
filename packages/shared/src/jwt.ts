@@ -6,7 +6,14 @@ type JwtPayload = {
   iat: number;
   exp: number;
   iss: string;
+  aud?: string;
+  typ?: string;
   [claim: string]: unknown;
+};
+
+export type VerifyJwtOptions = {
+  aud?: string;
+  typ?: string;
 };
 
 function keyFor(secret: string): Promise<CryptoKey> {
@@ -25,7 +32,12 @@ export async function signJwt(payload: JwtPayload, secret: string): Promise<stri
   return `${input}.${Buffer.from(signature).toString("base64url")}`;
 }
 
-export async function verifyJwt(token: string | undefined, secret: string, now = Date.now()): Promise<JwtPayload | null> {
+export async function verifyJwt(
+  token: string | undefined,
+  secret: string,
+  now = Date.now(),
+  options?: VerifyJwtOptions,
+): Promise<JwtPayload | null> {
   const key = await keyFor(secret);
   try {
     const parts = (token ?? "").split(".");
@@ -43,6 +55,8 @@ export async function verifyJwt(token: string | undefined, secret: string, now =
     const payload = JSON.parse(Buffer.from(payloadPart, "base64url").toString()) as JwtPayload;
     if (payload.iss !== ISSUER || typeof payload.sub !== "string" || typeof payload.iat !== "number" ||
       typeof payload.exp !== "number" || payload.exp <= Math.floor(now / 1000)) return null;
+    if (options?.aud && payload.aud !== options.aud) return null;
+    if (options?.typ && payload.typ !== options.typ) return null;
     return payload;
   } catch {
     return null;

@@ -19,6 +19,7 @@ import { IMAGES_QUEUE } from './queue';
 
 type ImageJobData = { prompt: string; imageId?: string };
 type ImageRecord = { id: string; prompt: string; mime: string; model: string | null; createdAt: string };
+type ImageImportResult = ImageRecord & { detail?: string; message?: string };
 type ImageList = { items: ImageRecord[]; total: number; limit: number; offset: number };
 
 @Controller('images')
@@ -114,6 +115,65 @@ export class ImagesController {
       opts: { removeOnComplete: { age: 604800 }, removeOnFail: { age: 604800 } },
     })));
     return { jobIds: jobs.map((job) => job.id!) };
+  }
+
+  @Post('import')
+  async importFromMuseExtension(
+    @Body() image: Buffer,
+    @Headers('x-image-mime') mime?: string,
+    @Headers('x-image-prompt') encodedPrompt?: string,
+  ): Promise<ImageRecord> {
+    let prompt = '';
+    try {
+      if (!encodedPrompt || !/^[A-Za-z0-9+/]*={0,2}$/.test(encodedPrompt)) {
+        throw new Error('invalid base64');
+      }
+      prompt = Buffer.from(encodedPrompt, 'base64').toString('utf8').trim();
+    } catch {
+      throw new BadRequestException('Mô tả ảnh không hợp lệ');
+    }
+    if (
+      !prompt ||
+      prompt.length > 2000 ||
+      !['image/png', 'image/jpeg', 'image/webp'].includes(mime ?? '')
+    ) {
+      throw new BadRequestException('Mô tả hoặc định dạng ảnh không hợp lệ');
+    }
+    if (
+      !Buffer.isBuffer(image) ||
+      image.length === 0 ||
+      image.length > 4 * 1024 * 1024
+    ) {
+      throw new BadRequestException('Ảnh phải có dung lượng tối đa 4 MB');
+    }
+
+    let response: Response;
+    try {
+      response = await fetch(`${this.env.WRITER_URL}/images/import`, {
+        method: 'POST',
+        headers: {
+          'x-internal-key': this.env.API_KEY,
+          'content-type': 'application/octet-stream',
+          'x-image-mime': mime!,
+          'x-image-prompt': Buffer.from(prompt, 'utf8').toString('base64'),
+        },
+        body: new Uint8Array(image),
+        signal: AbortSignal.timeout(30000),
+      });
+    } catch {
+      throw new BadGatewayException(
+        'Không kết nối được Writer để lưu ảnh Muse',
+      );
+    }
+    const result = (await response
+      .json()
+      .catch(() => null)) as ImageImportResult | null;
+    if (!response.ok || !result) {
+      throw new BadGatewayException(
+        result?.detail ?? result?.message ?? 'Writer không lưu được ảnh Muse',
+      );
+    }
+    return result;
   }
 
   @Post(':imageId/edit')

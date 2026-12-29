@@ -1,10 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import Script from "next/script";
 import { z } from "zod";
 import { Card, Pagination, Problem, Shell, TaskLoading, button, field, primary } from "../_components/ui";
 import { ModelPicker } from "../writing/_components/model-picker";
-import { BeHttpError, callBe, errorMessage } from "../../lib/be-client";
+import { callBe, errorMessage } from "../../lib/be-client";
 
 const ImageRecordSchema = z.object({
   id: z.string(),
@@ -19,45 +20,36 @@ const ImageListSchema = z.object({
   limit: z.number().int().positive(),
   offset: z.number().int().nonnegative(),
 });
-const MuseStatusSchema = z.object({
-  status: z.enum(["ready", "connected", "not_ready", "disconnected", "unauthorized", "not_configured", "error"]),
-  message: z.string(),
-  provider: z.string().optional(),
-});
-const CreatedJobsSchema = z.object({ jobIds: z.array(z.string()) });
 const ImageSuggestionsSchema = z.object({
   brief: z.string(),
   suggestions: z.array(z.object({ title: z.string(), description: z.string() })).min(3).max(6),
 });
-const JobStatusSchema = z.object({
-  state: z.string(),
-  error: z.string().nullable(),
-  image: ImageRecordSchema.nullable(),
-});
-
 type ImageRecord = z.infer<typeof ImageRecordSchema>;
 type ImageSuggestion = z.infer<typeof ImageSuggestionsSchema>["suggestions"][number];
-type ImageJob = { id: string; state: string; error: string | null; label: string };
 
 export default function ImagesPage() {
   const [prompt, setPrompt] = useState("");
   const [topic, setTopic] = useState("");
   const [brief, setBrief] = useState("");
   const [count, setCount] = useState(1);
+  const [referenceFiles, setReferenceFiles] = useState<File[]>([]);
   const [suggestions, setSuggestions] = useState<ImageSuggestion[]>([]);
-  const [jobs, setJobs] = useState<ImageJob[]>([]);
   const [imagePage, setImagePage] = useState<z.infer<typeof ImageListSchema> | null>(null);
   const [imagePageSize, setImagePageSize] = useState(12);
   const [imageOffset, setImageOffset] = useState(0);
   const [imageSearch, setImageSearch] = useState("");
   const [imageQuery, setImageQuery] = useState("");
-  const [museStatus, setMuseStatus] = useState<z.infer<typeof MuseStatusSchema> | null>(null);
+  const [museStatus, setMuseStatus] = useState<{
+    connected: boolean;
+    loginStatus: "authenticated" | "unauthenticated" | "unknown" | null;
+    message: string;
+  } | null>(null);
   const [checkingMuse, setCheckingMuse] = useState(false);
+  const [imageProgress, setImageProgress] = useState<{ message: string; percent: number } | null>(null);
   const [editPrompts, setEditPrompts] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
   const [suggesting, setSuggesting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const polling = useRef(false);
   const images = imagePage?.items ?? [];
 
   useEffect(() => {
@@ -71,64 +63,39 @@ export default function ImagesPage() {
     setImagePage(await callBe(ImageListSchema, `images?${params.toString()}`));
   }, [imageOffset, imagePageSize, imageQuery]);
 
-  const checkMuseStatus = useCallback(async () => {
+  const checkMuseExtension = useCallback(async () => {
     setCheckingMuse(true);
     try {
-      setMuseStatus(await callBe(MuseStatusSchema, "images/muse-status"));
+      if (!window.MuseExtension) {
+        setMuseStatus({ connected: false, loginStatus: null, message: "Chưa cài Muse Extension. Hãy cài Extension rồi tải lại trang." });
+        return;
+      }
+      const result = await window.MuseExtension.ping();
+      const message = result.museAuth === "authenticated"
+        ? "Muse Extension đã kết nối; tài khoản Muse đang đăng nhập."
+        : result.museAuth === "unauthenticated"
+          ? "Muse Extension đã kết nối nhưng bạn chưa đăng nhập Muse."
+          : "Muse Extension đã kết nối nhưng chưa xác định được trạng thái đăng nhập.";
+      setMuseStatus({ connected: true, loginStatus: result.museAuth, message });
     } catch (cause) {
-      setMuseStatus({ status: "error", message: errorMessage(cause) });
+      setMuseStatus({ connected: false, loginStatus: null, message: errorMessage(cause) });
     } finally {
       setCheckingMuse(false);
     }
   }, []);
 
+  async function openMuseLogin() {
+    try {
+      await window.MuseExtension?.openLogin();
+    } catch (cause) {
+      setError(errorMessage(cause));
+    }
+  }
+
   useEffect(() => {
     const timer = window.setTimeout(() => void loadImages().catch((cause) => setError(errorMessage(cause))), 0);
     return () => window.clearTimeout(timer);
   }, [loadImages]);
-
-  useEffect(() => {
-    const first = window.setTimeout(() => void checkMuseStatus(), 0);
-    const timer = window.setInterval(() => void checkMuseStatus(), 30000);
-    return () => {
-      window.clearTimeout(first);
-      window.clearInterval(timer);
-    };
-  }, [checkMuseStatus]);
-
-  useEffect(() => {
-    if (!jobs.some((job) => job.state !== "completed" && job.state !== "failed")) return;
-    const timer = window.setInterval(async () => {
-      if (polling.current) return;
-      polling.current = true;
-      try {
-        const updates = new Map<string, Pick<ImageJob, "state" | "error">>();
-        await Promise.all(jobs.map(async (job) => {
-          if (job.state === "completed" || job.state === "failed") return;
-          try {
-            const result = await callBe(JobStatusSchema, `images/jobs/${job.id}`);
-            updates.set(job.id, { state: result.state, error: result.error });
-          } catch (cause) {
-            // A job the server no longer has is over; any other error is asked again at the next tick.
-            if (cause instanceof BeHttpError && cause.status === 404) updates.set(job.id, { state: "failed", error: errorMessage(cause) });
-          }
-        }));
-        // Merged by id: jobs added while this request was running stay in the list.
-        setJobs((current) => current.map((job) => ({ ...job, ...updates.get(job.id) })));
-        if ([...updates.values()].some((job) => job.state === "completed")) {
-          setImageOffset(0);
-          const params = new URLSearchParams({ limit: String(imagePageSize), offset: "0" });
-          if (imageQuery) params.set("q", imageQuery);
-          await callBe(ImageListSchema, `images?${params.toString()}`).then(setImagePage);
-        }
-      } catch (cause) {
-        setError(errorMessage(cause));
-      } finally {
-        polling.current = false;
-      }
-    }, 3000);
-    return () => window.clearInterval(timer);
-  }, [jobs, imagePageSize, imageQuery, loadImages]);
 
   async function suggestScenes() {
     setSuggesting(true);
@@ -149,15 +116,57 @@ export default function ImagesPage() {
     }
   }
 
-  async function enqueueImages(imagePrompt: string, imageCount: number, label: (index: number) => string) {
-    const result = await callBe(CreatedJobsSchema, "images/jobs", {
+  function encodePromptHeader(value: string) {
+    const bytes = new TextEncoder().encode(value);
+    let binary = "";
+    for (let index = 0; index < bytes.length; index += 0x8000) {
+      binary += String.fromCharCode(...bytes.subarray(index, index + 0x8000));
+    }
+    return btoa(binary);
+  }
+
+  async function saveMuseImage(result: MuseExtensionImage, imagePrompt: string) {
+    const blob = await (await fetch(result.dataUrl)).blob();
+    if (blob.size > 4 * 1024 * 1024) {
+      throw new Error("Ảnh Muse vượt giới hạn lưu 4 MB. Hãy tạo lại ảnh ở kích thước nhỏ hơn.");
+    }
+    return callBe(ImageRecordSchema, "images/import", {
       method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ prompt: imagePrompt, count: imageCount }),
+      headers: {
+        "content-type": "application/octet-stream",
+        "x-image-mime": result.mime,
+        "x-image-prompt": encodePromptHeader(imagePrompt),
+      },
+      body: await blob.arrayBuffer(),
     });
-    setJobs((current) => [...current, ...result.jobIds.map((id, index) => ({
-      id, state: "waiting", error: null, label: label(index),
-    }))]);
+  }
+
+  async function refreshAfterMuseSave() {
+    setImageOffset(0);
+    const params = new URLSearchParams({ limit: String(imagePageSize), offset: "0" });
+    if (imageQuery) params.set("q", imageQuery);
+    setImagePage(await callBe(ImageListSchema, `images?${params.toString()}`));
+  }
+
+  async function createMuseImages(imagePrompt: string, imageCount: number, references: MuseExtensionReference[] = []) {
+    if (!window.MuseExtension) throw new Error("Chưa thấy Muse Extension. Hãy cài Extension và tải lại trang.");
+    for (let index = 0; index < imageCount; index += 1) {
+      setImageProgress({ message: `Đang gửi ảnh ${index + 1}/${imageCount} tới Muse…`, percent: 0 });
+      const result = await window.MuseExtension.generateImage({
+        prompt: imagePrompt,
+        size: "1:1",
+        referenceImages: references,
+        onProgress: (progress) => {
+          setImageProgress({
+            message: imageCount > 1 ? `Ảnh ${index + 1}/${imageCount}: ${progress.message}` : progress.message,
+            percent: Math.round(((index + (progress.percent ?? 0) / 100) / imageCount) * 100),
+          });
+        },
+      });
+      await saveMuseImage(result, imagePrompt);
+      await refreshAfterMuseSave();
+      setImageProgress({ message: `Đã tạo và lưu ảnh ${index + 1}/${imageCount}.`, percent: Math.round(((index + 1) / imageCount) * 100) });
+    }
   }
 
   async function createImages(event: React.FormEvent<HTMLFormElement>) {
@@ -165,7 +174,10 @@ export default function ImagesPage() {
     setLoading(true);
     setError(null);
     try {
-      await enqueueImages(prompt, count, (index) => `Ảnh ${index + 1}`);
+      if (!window.MuseExtension) throw new Error("Chưa thấy Muse Extension. Hãy cài Extension và tải lại trang.");
+      if (referenceFiles.length > 4) throw new Error("Chỉ chọn tối đa 4 ảnh tham chiếu.");
+      const references = await Promise.all(referenceFiles.map((file) => window.MuseExtension!.fileToReference(file)));
+      await createMuseImages(prompt.trim(), count, references);
     } catch (cause) {
       setError(errorMessage(cause));
     } finally {
@@ -177,7 +189,7 @@ export default function ImagesPage() {
     setLoading(true);
     setError(null);
     try {
-      await enqueueImages(suggestion.description, 1, () => suggestion.title);
+      await createMuseImages(suggestion.description, 1);
     } catch (cause) {
       setError(errorMessage(cause));
     } finally {
@@ -191,14 +203,21 @@ export default function ImagesPage() {
     setLoading(true);
     setError(null);
     try {
-      const result = await callBe(CreatedJobsSchema, `images/${encodeURIComponent(image.id)}/edit`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ prompt: editPrompt }),
+      if (!window.MuseExtension) throw new Error("Chưa thấy Muse Extension. Hãy cài Extension và tải lại trang.");
+      const response = await fetch(`/api/be/images/generated/${encodeURIComponent(image.id)}/original`, { cache: "no-store" });
+      if (!response.ok) throw new Error("Không tải được ảnh gốc để chỉnh sửa.");
+      const reference = await window.MuseExtension.fileToReference(await response.blob());
+      const imagePrompt = `Edit the attached image according to this request: ${editPrompt}. Preserve the product identity and all details not explicitly changed.`;
+      setImageProgress({ message: "Đang gửi ảnh gốc tới Muse…", percent: 0 });
+      const result = await window.MuseExtension.generateImage({
+        prompt: imagePrompt,
+        size: "1:1",
+        referenceImages: [reference],
+        onProgress: (progress) => setImageProgress({ message: progress.message, percent: progress.percent ?? 0 }),
       });
-      setJobs((current) => [...current, ...result.jobIds.map((id) => ({
-        id, state: "waiting", error: null, label: `Chỉnh ảnh ${image.id.slice(0, 8)}`,
-      }))]);
+      await saveMuseImage(result, `Chỉnh từ ảnh ${image.id}: ${editPrompt}`);
+      await refreshAfterMuseSave();
+      setImageProgress({ message: "Đã tạo và lưu phiên bản chỉnh sửa.", percent: 100 });
     } catch (cause) {
       setError(errorMessage(cause));
     } finally {
@@ -208,28 +227,35 @@ export default function ImagesPage() {
 
   return (
     <Shell title="Thư viện ảnh AI" description="Tạo và lưu ảnh độc lập; có thể liên kết với bài viết sau.">
+      <Script src="/muse-extension/muse-client.js" strategy="afterInteractive" onReady={() => void checkMuseExtension()} />
       {error && <Problem message={error} />}
-      <Card title="Kết nối Muse">
+      <Card title="Kết nối Muse Extension">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p className={museStatus?.status === "ready" || museStatus?.status === "connected" ? "text-sm text-ok" : "text-sm text-danger"}>
-              {checkingMuse ? "Đang kiểm tra kết nối…" : museStatus?.message ?? "Chưa kiểm tra kết nối Muse."}
+            <p className={museStatus?.connected
+              ? museStatus.loginStatus === "authenticated" ? "text-sm text-ok" : "text-sm text-warn"
+              : checkingMuse ? "text-sm text-muted" : "text-sm text-danger"}>
+              {checkingMuse ? "Đang kiểm tra Extension và trạng thái Muse…" : museStatus?.message ?? "Chưa kiểm tra Muse Extension."}
             </p>
-            <p className="mt-1 text-xs text-muted">Chỉ kiểm tra kết nối, không tạo ảnh và không tốn tiền.</p>
+            <p className="mt-1 text-xs text-muted">
+              {!museStatus?.connected
+                ? "Cài Muse Image Bridge, cấp quyền domain trong popup Extension rồi tải lại trang."
+                : "Nếu chưa đăng nhập, mở Muse để đăng nhập bằng tài khoản cá nhân."}
+            </p>
           </div>
-          <button className={button} type="button" disabled={checkingMuse} onClick={() => void checkMuseStatus()}>
-            Kiểm tra lại
-          </button>
+          <div className="flex flex-wrap gap-2">
+            {museStatus?.connected && museStatus.loginStatus !== "authenticated" && (
+              <button className={primary} type="button" onClick={() => void openMuseLogin()}>
+                Mở Muse để đăng nhập
+              </button>
+            )}
+            <button className={button} type="button" disabled={checkingMuse} onClick={() => void checkMuseExtension()}>
+              Kiểm tra lại
+            </button>
+          </div>
         </div>
-        {!museStatus?.provider && (museStatus?.status === "disconnected" || museStatus?.status === "not_ready") && (
-          <details className="text-sm">
-            <summary className="link w-fit cursor-pointer">Cách bật lại gateway</summary>
-            <p className="mt-2">Mở terminal trên máy chạy gateway rồi gõ:</p>
-            <pre className="mt-2 overflow-x-auto rounded-lg bg-raised p-3 text-xs">{`cd D:\\muse2api\n.\\.venv\\Scripts\\python.exe -m muse2api`}</pre>
-            <p className="mt-2 text-xs text-muted">Giữ terminal mở. Nếu gateway đang chạy nhưng account chưa sẵn sàng, kiểm tra session/cookie trong dashboard muse2api.</p>
-          </details>
-        )}
       </Card>
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.65fr)_minmax(18rem,1fr)]">
       <Card title="AI gợi ý cảnh ảnh">
         <div className="flex flex-col gap-3">
           <label className="flex flex-col gap-1.5 text-sm">
@@ -292,6 +318,21 @@ export default function ImagesPage() {
               required
             />
           </label>
+          <label className="flex flex-col gap-1.5 text-sm">
+            Ảnh tham chiếu (tùy chọn, tối đa 4 ảnh)
+            <input
+              className={field}
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              multiple
+              onChange={(event) => {
+                const files = Array.from(event.target.files ?? []);
+                if (files.length > 4) setError("Chỉ chọn tối đa 4 ảnh tham chiếu.");
+                else setError(null);
+                setReferenceFiles(files);
+              }}
+            />
+          </label>
           <div className="flex flex-wrap items-end gap-3">
             <label className="flex flex-col gap-1.5 text-sm">
               Số ảnh
@@ -305,19 +346,12 @@ export default function ImagesPage() {
           </div>
         </form>
       </Card>
+      </div>
 
-      {jobs.length > 0 && (
-        <Card title="Tiến độ tạo ảnh">
-          <ul className="flex flex-col gap-2 text-sm">
-            {jobs.map((job) => (
-              <li key={job.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line p-3">
-                <span>{job.label}</span>
-                <span className={job.state === "failed" ? "text-danger" : "text-muted"}>
-                  {job.error ?? (job.state === "completed" ? "Hoàn tất" : job.state === "active" ? "Đang tạo" : "Đang chờ worker")}
-                </span>
-              </li>
-            ))}
-          </ul>
+      {imageProgress && (
+        <Card title="Tiến độ tạo ảnh bằng Muse">
+          <p className="text-sm" role="status">{imageProgress.message}</p>
+          <progress className="mt-2 w-full" value={imageProgress.percent} max={100} aria-label="Tiến độ tạo ảnh" />
         </Card>
       )}
 

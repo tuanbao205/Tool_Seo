@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Kiểm tra Muse Image Bridge</title>
+    <style>
+      body { max-width: 850px; margin: 32px auto; padding: 0 16px; font: 15px/1.5 system-ui, sans-serif; }
+      textarea, select, input, button { font: inherit; }
+      textarea { box-sizing: border-box; width: 100%; min-height: 120px; padding: 10px; }
+      button, select, input { min-height: 40px; margin: 8px 8px 8px 0; }
+      #status { min-height: 24px; }
+      img { display: block; max-width: min(100%, 720px); margin-top: 16px; }
+      pre { white-space: pre-wrap; }
+    </style>
+  </head>
+  <body>
+    <h1>Kiểm tra Muse Image Bridge</h1>
+    <p>Load Extension unpacked, mở trang này qua HTTP localhost, rồi bấm “Cho phép trang này” trong popup.</p>
+    <p><button id="ping" type="button">Kiểm tra Extension</button><button id="generate" type="button">Tạo ảnh bằng Muse</button></p>
+    <label for="prompt">Mô tả ảnh</label>
+    <textarea id="prompt">A clean studio product photograph of a kraft paper gift bag on a warm neutral background</textarea>
+    <label for="size">Tỷ lệ ảnh</label>
+    <select id="size"><option>1:1</option><option>3:2</option><option>2:3</option><option>16:9</option><option>9:16</option></select>
+    <label for="references">Ảnh tham chiếu (tối đa 4)</label>
+    <input id="references" type="file" accept="image/png,image/jpeg,image/webp" multiple>
+    <p id="status" role="status"></p>
+    <pre id="details"></pre>
+    <img id="result" alt="Ảnh được Muse tạo" hidden>
+    <a id="download" hidden download="muse-generated-image.png">Tải ảnh</a>
+    <script src="muse-client.js"></script>
+    <script src="demo.js"></script>
+  </body>
+</html>

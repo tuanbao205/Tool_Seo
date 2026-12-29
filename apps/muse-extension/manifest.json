@@ -1,0 +1,28 @@
+{
+  "manifest_version": 3,
+  "name": "Muse Image Bridge",
+  "version": "1.0.0",
+  "description": "Tạo ảnh trên muse.ai bằng phiên đăng nhập trong trình duyệt của bạn.",
+  "permissions": ["tabs", "scripting", "storage"],
+  "host_permissions": [
+    "https://muse.ai/*",
+    "https://*.muse.ai/*",
+    "http://localhost/*",
+    "http://127.0.0.1/*"
+  ],
+  "optional_host_permissions": ["http://*/*", "https://*/*"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_popup": "popup.html", "default_title": "Muse Image Bridge" },
+  "content_scripts": [
+    {
+      "matches": ["https://muse.ai/*", "https://*.muse.ai/*"],
+      "js": ["content_muse.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["http://localhost/*", "http://127.0.0.1/*"],
+      "js": ["content_bridge.js"],
+      "run_at": "document_start"
+    }
+  ]
+}

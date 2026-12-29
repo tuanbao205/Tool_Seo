@@ -132,6 +132,9 @@ def new_picture(llm: Llm, shot: str, about: str = "", caption: str = "") -> str:
     use = ("a Vietnamese packaging company's website, taken by an experienced packaging photographer" if kinds else
            "a Vietnamese business article, taken by an experienced editorial photographer. Show only what the scene names")
     return (f"Create a photorealistic commercial photograph for {use}.\n\n"
+            "Keep Vietnamese product, material, packaging, and cultural terms in the scene in Vietnamese. "
+            "Use concise English only for camera, lighting, composition, or depth-of-field directions when useful; "
+            "do not translate the whole scene or repeat details in both languages.\n\n"
             f"Scene: {scene}{_built(kinds)}{_look(kinds, scene)}\n\n"
             "Composition: the main subject is the clear hero, standing firmly on the surface with generous calm space around it; "
             "every product lies completely inside the frame unless the scene asks for a close-up; "

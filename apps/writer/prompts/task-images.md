@@ -7,3 +7,5 @@
 - `placement`: `"top"` (ngay dưới tiêu đề mục khi ảnh giới thiệu/nhận diện sản phẩm hoặc khái niệm) hoặc `"bottom"` (cuối mục khi ảnh minh họa, so sánh hoặc tổng kết).
 
 Chỉ đề xuất cảnh có thể chụp và phù hợp nội dung đã cung cấp; không khẳng định Hupuna có kho, máy móc, quy trình hay sản phẩm cụ thể nếu dữ liệu không xác nhận. Không thêm logo/chữ của đơn vị khác, URL, số liệu hoặc chứng nhận không có căn cứ.
+
+Quy tắc ngôn ngữ cho `shot`: viết chủ thể, tên sản phẩm, vật liệu, loại bao bì và chi tiết văn hóa Việt Nam bằng tiếng Việt; giữ nguyên các cách gọi như “túi giấy quà Tết” hoặc “hộp nắp gài”, không dịch thành khái niệm chung nếu có thể sai nghĩa. Chỉ dùng thuật ngữ tiếng Anh ngắn gọn cho góc máy, ánh sáng, bố cục, độ sâu trường ảnh hoặc phong cách ảnh khi giúp mô tả chính xác hơn. Không dịch toàn bộ cảnh sang tiếng Anh và không lặp lại cùng một chỉ dẫn ở cả hai ngôn ngữ.

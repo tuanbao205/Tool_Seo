@@ -441,6 +441,9 @@ class ImageService(DraftService):
         image, mime, model = self._generate_from_prompt(brief.new_picture(self.llm, prompt))
         return self._save_standalone(image, mime, prompt, model)
 
+    def import_standalone(self, image: bytes, mime: str, prompt: str) -> dict:
+        return self._save_standalone(image, mime, prompt, "muse-extension")
+
     def _save_standalone(self, original: bytes, mime: str, prompt: str, model: str | None) -> dict:
         """Keeps the picture without the logo too: editing starts from it, so the logo is never doubled."""
         branded = self._brand_generated_image(original, mime)
@@ -524,6 +527,14 @@ class ImageService(DraftService):
         if kept.is_file() or self._restored(image_id, path.parent):
             return kept, "image/webp"
         raise ApiError(404, "IMAGE_NOT_FOUND", "Không tìm thấy ảnh")
+
+    def standalone_original_file(self, image_id: str) -> tuple[Path, str]:
+        path, mime = self.standalone_file(image_id)
+        original_path = path.with_name(f"{image_id}.original{path.suffix}")
+        if original_path.is_file():
+            return original_path, mime
+        original = self._restored(f"{image_id}.original", path.parent)
+        return (original, "image/webp") if original else (path, mime)
 
     def _generate_from_prompt(self, prompt: str,
                               cancelled: Callable[[], bool] = lambda: False) -> tuple[bytes, str, str | None]:

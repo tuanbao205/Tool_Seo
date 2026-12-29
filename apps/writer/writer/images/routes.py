@@ -91,6 +91,29 @@ def generate_standalone_image(request: Request, body: StandaloneGenerateRequest,
     return _images(request).generate_standalone(body.prompt.strip())
 
 
+@standalone_router.post("/import")
+async def import_standalone_image(
+    request: Request,
+    x_image_mime: str = Header(alias="x-image-mime"),
+    x_image_prompt: str = Header(alias="x-image-prompt"),
+    user: str = User,
+) -> dict:
+    try:
+        prompt = base64.b64decode(x_image_prompt, validate=True).decode("utf-8").strip()
+    except (binascii.Error, UnicodeDecodeError):
+        raise ApiError(400, "INVALID_IMAGE_UPLOAD", "Mô tả ảnh không hợp lệ") from None
+    image = await request.body()
+    mime = x_image_mime.strip().lower()
+    valid = (
+        (mime == "image/png" and image.startswith(b"\x89PNG\r\n\x1a\n"))
+        or (mime == "image/jpeg" and image.startswith(b"\xff\xd8"))
+        or (mime == "image/webp" and len(image) >= 12 and image[:4] == b"RIFF" and image[8:12] == b"WEBP")
+    )
+    if not prompt or len(prompt) > 2000 or not valid or len(image) > 4_000_000:
+        raise ApiError(400, "INVALID_IMAGE_UPLOAD", "Mô tả hoặc ảnh Muse không hợp lệ (PNG/JPEG/WebP, tối đa 4 MB)")
+    return _images(request).import_standalone(image, mime, prompt)
+
+
 @standalone_router.post("/{image_id}/edit")
 def edit_standalone_image(request: Request, image_id: str, body: StandaloneEditRequest,
                           user: str = User) -> dict:
@@ -100,6 +123,12 @@ def edit_standalone_image(request: Request, image_id: str, body: StandaloneEditR
 @standalone_router.get("/generated/{image_id}")
 def read_standalone_image(request: Request, image_id: str, user: str = User) -> FileResponse:
     path, mime = _images(request).standalone_file(image_id)
+    return FileResponse(path, media_type=mime)
+
+
+@standalone_router.get("/generated/{image_id}/original")
+def read_standalone_original_image(request: Request, image_id: str, user: str = User) -> FileResponse:
+    path, mime = _images(request).standalone_original_file(image_id)
     return FileResponse(path, media_type=mime)
 
 

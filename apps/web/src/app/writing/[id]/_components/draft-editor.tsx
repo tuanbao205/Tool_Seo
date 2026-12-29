@@ -518,6 +518,18 @@ export const DraftEditor = memo(function DraftEditor({ detail, comparison, autoS
     change(withText(doc, index, text, claims));
   }
 
+  function setHeading(index: number, heading: string) {
+    if (!doc || !doc.draft.sections[index]) return;
+    setFixes((all) => dropProposal(all, index));
+    change({
+      ...doc,
+      draft: {
+        ...doc.draft,
+        sections: doc.draft.sections.map((section, i) => i === index ? { ...section, heading } : section),
+      },
+    });
+  }
+
   function acceptFix(index: number) {
     const fix = fixes[index];
     if (!fix || fix.before !== textAt(index)) return;
@@ -867,6 +879,7 @@ export const DraftEditor = memo(function DraftEditor({ detail, comparison, autoS
           title={section ? (isClosing ? "Đoạn kết bài" : section.heading) : "Sapo (mở bài)"}
           badge={section ? (isClosing ? "Kết bài · không xuất H2" : `H${section.level}`) : "Sapo"}
           text={text.replace(/\r\n?/g, "\n")}
+          changeHeading={section ? (heading) => setHeading(index, heading) : undefined}
           incomplete={doc?.incomplete.includes(index) ?? false}
           live={livePart}
           busy={stream.busy || !doc}

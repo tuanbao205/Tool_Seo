@@ -1684,4 +1684,6 @@ export const NOT_OFFERED: Record<string, string> = {
     'Lưu Mật khẩu ứng dụng WordPress đã mã hóa từ giao diện Quản lý Website',
   'DELETE /wordpress/credentials':
     'Gỡ Mật khẩu ứng dụng WordPress dùng chung từ giao diện Quản lý Website',
+  'ALL /auth':
+    'Hệ thống đăng ký, đăng nhập, làm mới phiên và đăng xuất — không đi qua cuộc trò chuyện Claude',
 };

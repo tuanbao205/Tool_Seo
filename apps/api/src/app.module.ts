@@ -18,6 +18,7 @@ import { ImagesModule } from './modules/images/images.module';
 import { ImageSourcesModule } from './modules/image-sources/image-sources.module';
 import { SeoPipelineModule } from './modules/seo-pipeline/pipeline.module';
 import { WordpressModule } from './modules/wordpress/wordpress.module';
+import { AuthModule } from './modules/auth/auth.module';
 import { ClaudeCliModule } from './plugins/claude-cli/claude-cli.module';
 
 @Global()
@@ -46,6 +47,7 @@ class EnvModule {}
     ImageSourcesModule,
     SeoPipelineModule,
     WordpressModule,
+    AuthModule,
     ClaudeCliModule,
   ],
   providers: [{ provide: APP_GUARD, useClass: ApiKeyGuard }],

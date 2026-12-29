@@ -103,6 +103,8 @@ export function CampaignCreateForm() {
   // Matrix rows & site pool for even distribution
   const [rows, setRows] = useState<PlanRow[]>([]);
   const [poolSiteIds, setPoolSiteIds] = useState<string[] | null>(null);
+  const [sitePickerOpen, setSitePickerOpen] = useState(false);
+  const [siteSearch, setSiteSearch] = useState("");
   const [dupMatches, setDupMatches] = useState<Record<string, WpPublishRecord[]>>({});
   const [checkingDup, setCheckingDup] = useState(false);
 
@@ -520,7 +522,7 @@ export function CampaignCreateForm() {
             <label className="flex flex-col gap-1 text-xs text-muted">
               Số gợi ý
               <select
-                className="field !w-24 !py-1.5 text-xs"
+                className="field !w-32 !py-1.5 text-xs"
                 value={suggestCount}
                 disabled={suggesting || submitting}
                 onChange={(e) => setSuggestCount(Number(e.target.value) as 5 | 8 | 12)}
@@ -534,7 +536,7 @@ export function CampaignCreateForm() {
             <label className="flex flex-col gap-1 text-xs text-muted">
               Loại bài gợi ý
               <select
-                className="field !w-36 !py-1.5 text-xs"
+                className="field !w-44 !py-1.5 text-xs"
                 value={suggestType}
                 disabled={suggesting || submitting}
                 onChange={(e) => setSuggestType(e.target.value as "mixed" | "blog" | "product")}
@@ -602,46 +604,162 @@ export function CampaignCreateForm() {
           </div>
         )}
 
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-surface px-3 py-2.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-medium text-muted">Website tham gia phân bổ:</span>
-            {siteList.length === 0 ? (
-              <span className="text-xs text-muted">
-                Chưa có website nào.{" "}
-                <Link href="/wordpress" className="text-link">
-                  Thêm trong Quản lý Website
-                </Link>
-              </span>
-            ) : (
-              siteList.map((site) => {
-                const active = activePoolIds.includes(site.id);
-                return (
+        <div className="flex flex-col gap-2.5 rounded-lg border border-line bg-surface px-3.5 py-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs">
+              <span className="font-medium text-muted">Website tham gia phân bổ:</span>
+              {siteList.length === 0 ? (
+                <span className="text-muted">
+                  Chưa có website nào.{" "}
+                  <Link href="/wordpress" className="text-link">
+                    Thêm trong Quản lý Website
+                  </Link>
+                </span>
+              ) : (
+                <>
+                  <span className="rounded-full bg-accent/10 px-2.5 py-0.5 font-semibold text-accent">
+                    {activePoolIds.length}/{siteList.length} website
+                  </span>
+                  {activePoolIds.length > 0 && (
+                    <span className="truncate text-muted">
+                      {activePoolIds
+                        .slice(0, 3)
+                        .map((id) => siteMap.get(id)?.name)
+                        .filter(Boolean)
+                        .join(", ")}
+                      {activePoolIds.length > 3 ? ` và ${activePoolIds.length - 3} site khác` : ""}
+                    </span>
+                  )}
+                </>
+              )}
+            </div>
+
+            {siteList.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  className={`${button} btn-sm`}
+                  disabled={submitting}
+                  onClick={() =>
+                    setPoolSiteIds(siteList.filter((s) => s.role === "satellite").map((s) => s.id))
+                  }
+                >
+                  Chỉ vệ tinh ({siteList.filter((s) => s.role === "satellite").length})
+                </button>
+                <button
+                  type="button"
+                  className={`${button} btn-sm`}
+                  disabled={submitting}
+                  onClick={() => setSitePickerOpen((v) => !v)}
+                >
+                  {sitePickerOpen ? "Thu gọn" : "Chọn website"}
+                </button>
+                {rows.length > 0 && (
                   <button
-                    key={site.id}
                     type="button"
-                    disabled={submitting}
-                    onClick={() => togglePoolSite(site.id)}
-                    className={`rounded-full border px-2.5 py-1 text-xs transition-colors ${
-                      active
-                        ? "border-accent bg-accent/10 font-medium text-accent"
-                        : "border-line bg-surface text-muted hover:text-text"
-                    }`}
+                    className={`${primary} btn-sm`}
+                    disabled={submitting || activePoolIds.length === 0}
+                    onClick={handleDistributeEvenly}
                   >
-                    {site.name} ({WP_ROLE_LABEL[site.role]})
+                    Chia đều website
                   </button>
-                );
-              })
+                )}
+              </div>
             )}
           </div>
-          {siteList.length > 0 && rows.length > 0 && (
-            <button
-              type="button"
-              className={`${button} btn-sm`}
-              disabled={submitting || activePoolIds.length === 0}
-              onClick={handleDistributeEvenly}
-            >
-              Chia đều website
-            </button>
+
+          {sitePickerOpen && siteList.length > 0 && (
+            <div className="flex flex-col gap-2.5 border-t border-line pt-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <input
+                  type="search"
+                  className="field !w-64 !py-1 text-xs"
+                  value={siteSearch}
+                  onChange={(e) => setSiteSearch(e.target.value)}
+                  placeholder="Tìm tên hoặc tên miền website…"
+                  aria-label="Tìm website tham gia phân bổ"
+                />
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <button
+                    type="button"
+                    className="text-accent hover:underline"
+                    disabled={submitting}
+                    onClick={() => setPoolSiteIds(siteList.map((s) => s.id))}
+                  >
+                    Chọn tất cả
+                  </button>
+                  <span className="text-line" aria-hidden="true">|</span>
+                  <button
+                    type="button"
+                    className="text-accent hover:underline"
+                    disabled={submitting}
+                    onClick={() =>
+                      setPoolSiteIds(siteList.filter((s) => s.role === "satellite").map((s) => s.id))
+                    }
+                  >
+                    Chỉ vệ tinh
+                  </button>
+                  <span className="text-line" aria-hidden="true">|</span>
+                  <button
+                    type="button"
+                    className="text-muted hover:text-danger"
+                    disabled={submitting}
+                    onClick={() => setPoolSiteIds([])}
+                  >
+                    Bỏ chọn hết
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid max-h-56 gap-1.5 overflow-y-auto pr-1 sm:grid-cols-2 lg:grid-cols-4">
+                {siteList
+                  .filter((site) => {
+                    const q = siteSearch.trim().toLowerCase();
+                    if (!q) return true;
+                    return (
+                      site.name.toLowerCase().includes(q) ||
+                      site.siteUrl.toLowerCase().includes(q)
+                    );
+                  })
+                  .map((site) => {
+                    const active = activePoolIds.includes(site.id);
+                    const host = site.siteUrl.replace(/^https?:\/\//, "");
+                    return (
+                      <label
+                        key={site.id}
+                        className={`flex cursor-pointer items-start gap-2 rounded-lg border px-2.5 py-2 text-xs transition-colors ${
+                          active
+                            ? "border-accent/60 bg-accent/8 text-text"
+                            : "border-line bg-surface text-muted hover:bg-raised/40 hover:text-text"
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          className="mt-0.5 shrink-0"
+                          checked={active}
+                          disabled={submitting}
+                          onChange={() => togglePoolSite(site.id)}
+                        />
+                        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                          <span className="flex items-center justify-between gap-1">
+                            <span className="truncate font-medium text-text">{site.name}</span>
+                            <span
+                              className={`shrink-0 rounded px-1.5 py-0.5 text-xs ${
+                                site.role === "main"
+                                  ? "bg-accent/15 font-medium text-accent"
+                                  : "bg-raised text-muted"
+                              }`}
+                            >
+                              {WP_ROLE_LABEL[site.role]}
+                            </span>
+                          </span>
+                          <span className="truncate text-muted">{host}</span>
+                        </span>
+                      </label>
+                    );
+                  })}
+              </div>
+            </div>
           )}
         </div>
 

@@ -1,23 +1,60 @@
 import { AI_MODELS_HEADER } from "@seo/shared";
-import type { NextRequest } from "next/server";
-import { currentUserEmail } from "@/lib/auth-config";
+import { NextResponse, type NextRequest } from "next/server";
+import { currentUserEmail, isAuthEnabled } from "@/lib/auth-config";
+import { clearAuthCookies, verifySameOriginCsrf } from "@/lib/auth-cookies";
+import { attachRefreshedCookies, resolveSessionWithRefresh } from "@/lib/auth-server";
 import { forwardToBe } from "@/lib/be-proxy";
-import { getSession } from "@/lib/get-session";
 
 /** Long enough for an article to be written while it streams. */
 export const maxDuration = 300;
 
 async function handle(request: NextRequest, context: RouteContext<"/api/be/[...path]">) {
-  const userEmail = currentUserEmail(await getSession(), process.env);
-  if (!userEmail) return Response.json({ code: "UNAUTHORIZED", message: "Bạn cần đăng nhập" }, { status: 401 });
+  if (!verifySameOriginCsrf(request)) {
+    return NextResponse.json({ code: "CSRF_REJECTED", message: "Yêu cầu không hợp lệ" }, { status: 403 });
+  }
 
-  const { BE_URL, BE_API_KEY, AUTH_ENABLED, AUTH_SECRET, CF_ACCESS_CLIENT_ID, CF_ACCESS_CLIENT_SECRET } = process.env;
+  let userEmail: string | null = null;
+  let userId: string | null = null;
+  let sessionId: string | null = null;
+  let refreshedTokens = null;
+
+  if (isAuthEnabled(process.env)) {
+    const resolved = await resolveSessionWithRefresh(request, process.env);
+    if (!resolved.session) {
+      const res = NextResponse.json(
+        { code: "SESSION_EXPIRED", message: "Bạn cần đăng nhập" },
+        { status: 401 },
+      );
+      if (resolved.shouldClearCookies) clearAuthCookies(res);
+      return res;
+    }
+    userEmail = resolved.session.email;
+    userId = resolved.session.userId;
+    sessionId = resolved.session.sessionId;
+    refreshedTokens = resolved.refreshedTokens;
+  } else {
+    userEmail = currentUserEmail(null, process.env);
+  }
+
+  if (!userEmail) {
+    return NextResponse.json({ code: "UNAUTHORIZED", message: "Bạn cần đăng nhập" }, { status: 401 });
+  }
+
+  const {
+    BE_URL,
+    BE_API_KEY,
+    AUTH_ENABLED,
+    AUTH_SECRET,
+    INTERNAL_JWT_SECRET,
+    CF_ACCESS_CLIENT_ID,
+    CF_ACCESS_CLIENT_SECRET,
+  } = process.env;
   if (!BE_URL || !BE_API_KEY) {
-    return Response.json({ code: "BE_NOT_CONFIGURED", message: "Thiếu BE_URL hoặc BE_API_KEY" }, { status: 500 });
+    return NextResponse.json({ code: "BE_NOT_CONFIGURED", message: "Thiếu BE_URL hoặc BE_API_KEY" }, { status: 500 });
   }
 
   const hasBody = request.method !== "GET" && request.method !== "HEAD";
-  return forwardToBe(
+  const upstream = await forwardToBe(
     {
       method: request.method,
       path: (await context.params).path,
@@ -27,13 +64,40 @@ async function handle(request: NextRequest, context: RouteContext<"/api/be/[...p
       imageMime: request.headers.get("x-image-mime"),
       imagePrompt: request.headers.get("x-image-prompt"),
       userEmail,
+      userId,
+      sessionId,
       aiModels: request.headers.get(AI_MODELS_HEADER),
       adminPassword: request.headers.get("x-admin-password"),
       claudeModel: request.headers.get("x-claude-model"),
       signal: request.signal,
     },
-    { BE_URL, BE_API_KEY, AUTH_ENABLED, AUTH_SECRET, CF_ACCESS_CLIENT_ID, CF_ACCESS_CLIENT_SECRET },
+    {
+      BE_URL,
+      BE_API_KEY,
+      AUTH_ENABLED,
+      AUTH_SECRET,
+      INTERNAL_JWT_SECRET,
+      CF_ACCESS_CLIENT_ID,
+      CF_ACCESS_CLIENT_SECRET,
+    },
   );
+
+  // If Backend rejected the session as revoked/expired, clear stale browser cookies too.
+  if (upstream.status === 401 && isAuthEnabled(process.env)) {
+    const carrier = new NextResponse(null);
+    clearAuthCookies(carrier);
+    const headers = new Headers(upstream.headers);
+    for (const value of carrier.headers.getSetCookie()) {
+      headers.append("set-cookie", value);
+    }
+    return new Response(upstream.body, {
+      status: upstream.status,
+      statusText: upstream.statusText,
+      headers,
+    });
+  }
+
+  return attachRefreshedCookies(upstream, refreshedTokens);
 }
 
 export { handle as GET, handle as POST, handle as PUT, handle as PATCH, handle as DELETE };

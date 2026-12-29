@@ -3,6 +3,7 @@
 import { ErrorResponseSchema } from "@seo/shared";
 import { useCallback, useRef, useState } from "react";
 import { aiModelHeaders } from "./ai-model";
+import { redirectToLoginOnce } from "./be-client";
 import { myClaudeHeaders, readyForAi } from "./my-claude";
 import { readSse } from "./sse";
 
@@ -117,7 +118,10 @@ async function follow(path: string, body: unknown, signal: AbortSignal, on: OnEv
       headers: { "content-type": "application/json", ...aiModelHeaders(path), ...myClaudeHeaders(path) },
       body: JSON.stringify(body),
     });
-    if (!response.ok) return on("error", { message: await refusal(response), status: response.status });
+    if (!response.ok) {
+      if (response.status === 401) redirectToLoginOnce();
+      return on("error", { message: await refusal(response), status: response.status });
+    }
     started = true;
     await read(response, connection);
   } catch (cause) {

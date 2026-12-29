@@ -7,6 +7,7 @@ export type BeEnv = {
   BE_API_KEY: string;
   AUTH_ENABLED?: string;
   AUTH_SECRET?: string;
+  INTERNAL_JWT_SECRET?: string;
   CF_ACCESS_CLIENT_ID?: string;
   CF_ACCESS_CLIENT_SECRET?: string;
 };
@@ -20,6 +21,8 @@ export type BeRequest = {
   imageMime?: string | null;
   imagePrompt?: string | null;
   userEmail: string;
+  userId?: string | null;
+  sessionId?: string | null;
   /** Typed by the admin or the owner of the Claude account; the BE checks it. */
   adminPassword?: string | null;
   /** The owner of the Claude account works with it: goes with the password, to the flows that can use it. */
@@ -63,9 +66,22 @@ export async function forwardToBe(input: BeRequest, env: BeEnv, fetchImpl: typeo
   }
 
   const headers = new Headers({ "x-api-key": env.BE_API_KEY, "x-user-email": input.userEmail });
-  if (env.AUTH_ENABLED === "true" && env.AUTH_SECRET) {
+  const internalSecret = env.INTERNAL_JWT_SECRET || env.AUTH_SECRET;
+  if (env.AUTH_ENABLED === "true" && internalSecret) {
     const now = Math.floor(Date.now() / 1000);
-    const jwt = await signJwt({ sub: input.userEmail, iat: now, exp: now + 300, iss: "seo-tool" }, env.AUTH_SECRET);
+    const jwt = await signJwt(
+      {
+        sub: input.userId || input.userEmail,
+        email: input.userEmail,
+        ...(input.sessionId ? { sid: input.sessionId } : {}),
+        iat: now,
+        exp: now + 300,
+        iss: "seo-tool",
+        aud: "seo-internal",
+        typ: "internal",
+      },
+      internalSecret,
+    );
     headers.set("Authorization", `Bearer ${jwt}`);
   }
   if (input.adminPassword && ["ai-settings", "claude-cli"].includes(input.path[0])) headers.set("x-admin-password", input.adminPassword);

@@ -1,19 +1,56 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { isAuthEnabled } from "@/lib/auth-config";
-import { SESSION_COOKIE, verifySession } from "@/lib/session";
+import { ACCESS_COOKIE, clearAuthCookies, LEGACY_SESSION_COOKIE, REFRESH_COOKIE, setAuthCookies } from "@/lib/auth-cookies";
+import { resolveSessionWithRefresh } from "@/lib/auth-server";
 
 export async function proxy(request: NextRequest) {
   if (!isAuthEnabled(process.env)) return NextResponse.next();
 
-  const token = request.cookies.get(SESSION_COOKIE)?.value;
-  if (await verifySession(token, process.env.AUTH_SECRET ?? "")) return NextResponse.next();
+  // /api/be/* handles full session validation, transparent refresh, and cookie rotation itself
+  // so a single request never triggers two overlapping refreshes.
+  if (request.nextUrl.pathname.startsWith("/api/be/")) {
+    const hasAnyCookie = Boolean(
+      request.cookies.get(ACCESS_COOKIE)?.value ||
+        request.cookies.get(REFRESH_COOKIE)?.value ||
+        request.cookies.get(LEGACY_SESSION_COOKIE)?.value,
+    );
+    if (!hasAnyCookie) {
+      return NextResponse.json(
+        { code: "SESSION_EXPIRED", message: "Bạn cần đăng nhập" },
+        { status: 401 },
+      );
+    }
+    return NextResponse.next();
+  }
+
+  const resolved = await resolveSessionWithRefresh(request, process.env);
+  if (resolved.session) {
+    const response = NextResponse.next();
+    if (resolved.refreshedTokens) {
+      setAuthCookies(response, resolved.refreshedTokens);
+    }
+    return response;
+  }
 
   if (request.nextUrl.pathname.startsWith("/api/")) {
-    return NextResponse.json({ code: "UNAUTHORIZED", message: "Bạn cần đăng nhập" }, { status: 401 });
+    const res = NextResponse.json(
+      { code: "SESSION_EXPIRED", message: "Bạn cần đăng nhập" },
+      { status: 401 },
+    );
+    if (resolved.shouldClearCookies) clearAuthCookies(res);
+    return res;
   }
-  return NextResponse.redirect(new URL("/login", request.url));
+
+  const loginUrl = new URL("/login", request.url);
+  const nextPath = request.nextUrl.pathname + request.nextUrl.search;
+  if (nextPath && nextPath !== "/" && nextPath !== "/login" && nextPath !== "/register") {
+    loginUrl.searchParams.set("next", nextPath);
+  }
+  const redirect = NextResponse.redirect(loginUrl);
+  if (resolved.shouldClearCookies) clearAuthCookies(redirect);
+  return redirect;
 }
 
 export const config = {
-  matcher: ["/((?!login|api/|_next/|.*\\..*).*)", "/api/((?!auth/).*)"],
+  matcher: ["/((?!login|register|api/|_next/|.*\\..*).*)", "/api/((?!auth/).*)"],
 };

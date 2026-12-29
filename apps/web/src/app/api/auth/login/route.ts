@@ -1,33 +1,42 @@
+import { InternalAuthResultSchema, LoginRequestSchema } from "@seo/shared";
 import { NextResponse } from "next/server";
 import { isAuthEnabled } from "@/lib/auth-config";
-import { verifyPassword } from "@/lib/password";
-import { SESSION_COOKIE, SESSION_TTL_SECONDS, signSession } from "@/lib/session";
-import { parseUsers } from "@/lib/users";
+import { setAuthCookies, verifySameOriginCsrf } from "@/lib/auth-cookies";
+import { callBackendAuth, extractErrorMessage, toPublicAuthJson } from "@/lib/auth-server";
 
 export async function POST(request: Request) {
   if (!isAuthEnabled(process.env)) {
     return NextResponse.json({ code: "AUTH_DISABLED", message: "Đăng nhập chưa được bật" }, { status: 404 });
   }
+  if (!verifySameOriginCsrf(request)) {
+    return NextResponse.json({ code: "CSRF_REJECTED", message: "Yêu cầu không hợp lệ" }, { status: 403 });
+  }
 
-  const body = (await request.json().catch(() => null)) as { email?: unknown; password?: unknown } | null;
-  const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
-  const password = typeof body?.password === "string" ? body.password : "";
-  const stored = parseUsers(process.env.AUTH_USERS).get(email);
-
-  if (!stored || !(await verifyPassword(password, stored))) {
+  const raw: unknown = await request.json().catch(() => null);
+  const parsed = LoginRequestSchema.safeParse(raw);
+  if (!parsed.success) {
     return NextResponse.json(
-      { code: "INVALID_CREDENTIALS", message: "Email hoặc mật khẩu không đúng" },
-      { status: 401 },
+      { code: "VALIDATION_ERROR", message: parsed.error.issues[0]?.message ?? "Hãy nhập email và mật khẩu" },
+      { status: 400 },
     );
   }
 
-  const response = NextResponse.json({ ok: true });
-  response.cookies.set(SESSION_COOKIE, await signSession(email, process.env.AUTH_SECRET ?? ""), {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    maxAge: SESSION_TTL_SECONDS,
-    path: "/",
+  const res = await callBackendAuth("auth/login", {
+    method: "POST",
+    body: parsed.data,
+    clientRequest: request,
   });
+
+  if (res.status !== 200 && res.status !== 201) {
+    return NextResponse.json(extractErrorMessage(res.data, "Email hoặc mật khẩu không đúng"), { status: res.status });
+  }
+
+  const result = InternalAuthResultSchema.parse(res.data);
+  if (!result.tokens) {
+    return NextResponse.json({ code: "AUTH_ERROR", message: "Không tạo được phiên đăng nhập" }, { status: 500 });
+  }
+
+  const response = NextResponse.json({ ok: true, ...toPublicAuthJson(result) });
+  setAuthCookies(response, result.tokens);
   return response;
 }

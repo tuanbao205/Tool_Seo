@@ -10,8 +10,9 @@ describe("proxy matcher", () => {
     expect(pages.test("/")).toBe(true);
   });
 
-  it("leaves the login page and files with an extension alone", () => {
+  it("leaves the login, register pages and files with an extension alone", () => {
     expect(pages.test("/login")).toBe(false);
+    expect(pages.test("/register")).toBe(false);
     expect(pages.test("/favicon.ico")).toBe(false);
   });
 });

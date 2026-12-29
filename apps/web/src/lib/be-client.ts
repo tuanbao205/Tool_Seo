@@ -10,6 +10,19 @@ export class BeHttpError extends Error {
   }
 }
 
+let redirectingToLogin = false;
+
+/** Single-shot redirect to /login on session expiry, preventing infinite loops across parallel requests. */
+export function redirectToLoginOnce(): void {
+  if (typeof window === "undefined" || redirectingToLogin) return;
+  const pathname = window.location.pathname;
+  if (pathname === "/login" || pathname === "/register") return;
+  redirectingToLogin = true;
+  const next = pathname + window.location.search;
+  const target = next && next !== "/" ? `/login?next=${encodeURIComponent(next)}&expired=1` : "/login?expired=1";
+  window.location.assign(target);
+}
+
 export async function callBe<T>(schema: { parse(data: unknown): T }, path: string, init?: RequestInit): Promise<T> {
   const method = (init?.method ?? "GET").toUpperCase();
   const attempts = method === "GET" ? 3 : 1;
@@ -41,6 +54,9 @@ export async function callBe<T>(schema: { parse(data: unknown): T }, path: strin
       });
       const data: unknown = await response.json().catch(() => null);
       if (!response.ok) {
+        if (response.status === 401) {
+          redirectToLoginOnce();
+        }
         const error = ErrorResponseSchema.safeParse(data);
         const nestErrorMessage =
           typeof data === "object" &&

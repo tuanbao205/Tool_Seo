@@ -282,6 +282,7 @@ export function Sidebar() {
           </div>
 
           <div className="mt-auto flex flex-col items-center gap-2 pb-14 pt-3 lg:pb-14">
+            <SidebarUser onNavigate={() => setOpenPath(null)} />
             <button
               type="button"
               onClick={toggleThemeValue}
@@ -384,7 +385,6 @@ export function Sidebar() {
                 </section>
               ))}
             </div>
-            <SidebarUser />
           </div>
         )}
       </nav>

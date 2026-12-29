@@ -18,7 +18,7 @@ export default async function CampaignDetailPage({
             Danh sách chiến dịch
           </Link>
           <Link href="/wordpress" className={button}>
-            Quản lý WordPress
+            Quản lý Website
           </Link>
         </div>
       }

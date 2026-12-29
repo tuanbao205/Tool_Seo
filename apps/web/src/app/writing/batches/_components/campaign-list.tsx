@@ -70,7 +70,7 @@ export function CampaignList() {
             Tạo chiến dịch mới
           </Link>
           <Link className={button} href="/wordpress">
-            Quản lý website WordPress
+            Quản lý Website
           </Link>
         </div>
       </Card>

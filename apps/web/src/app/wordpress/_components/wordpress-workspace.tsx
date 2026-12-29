@@ -106,7 +106,7 @@ export function WordpressWorkspace() {
 
   return (
     <Shell
-      title="Quản lý WordPress"
+      title="Quản lý Website"
       description="Quản lý danh sách website chính, website vệ tinh và theo dõi toàn bộ bài viết sau khi đẩy lên WordPress."
       actions={
         <>
@@ -161,7 +161,7 @@ export function WordpressWorkspace() {
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <SlidingTabs
-          label="Chuyển mục quản lý WordPress"
+          label="Chuyển mục quản lý Website"
           value={tab}
           onChange={setTab}
           tabs={[

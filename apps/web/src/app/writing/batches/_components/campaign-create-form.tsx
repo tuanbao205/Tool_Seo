@@ -609,7 +609,7 @@ export function CampaignCreateForm() {
               <span className="text-xs text-muted">
                 Chưa có website nào.{" "}
                 <Link href="/wordpress" className="text-link">
-                  Thêm trong Quản lý WordPress
+                  Thêm trong Quản lý Website
                 </Link>
               </span>
             ) : (

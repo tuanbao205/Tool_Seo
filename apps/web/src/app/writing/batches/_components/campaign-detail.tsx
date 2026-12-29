@@ -360,7 +360,7 @@ export function CampaignDetail({ campaignId }: { campaignId: string }) {
             Các website chưa kết nối Mật khẩu ứng dụng trên trình duyệt này:{" "}
             {unconnectedSites.map((s) => s.name).join(", ")}. Hãy vào{" "}
             <Link href="/wordpress" className="underline">
-              Quản lý WordPress
+              Quản lý Website
             </Link>{" "}
             để kết nối trước khi đẩy hàng loạt.
           </div>

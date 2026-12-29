@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { SidebarUser } from "./sidebar-user";
 
 const THEME_KEY = "hupuna-theme";
 const THEME_EVENT = "hupuna-theme-change";
@@ -176,7 +177,7 @@ export function Sidebar() {
     return () => window.removeEventListener("keydown", closeOnEscape);
   }, []);
 
-  if (path === "/login") return null;
+  if (path === "/login" || path === "/register") return null;
 
   return (
     <>
@@ -383,6 +384,7 @@ export function Sidebar() {
                 </section>
               ))}
             </div>
+            <SidebarUser />
           </div>
         )}
       </nav>

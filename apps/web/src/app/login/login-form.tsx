@@ -1,14 +1,20 @@
-"use client"; // form state and submit handling
+"use client"; // form state, safe redirect after login, and link to register
 
-import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { sanitizeNextPath } from "@/lib/auth-cookies";
 import { field, primary } from "../_components/ui";
 
 export function LoginForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+
+  const expired = searchParams.get("expired") === "1";
+  const nextPath = sanitizeNextPath(searchParams.get("next"), "/");
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -22,7 +28,8 @@ export function LoginForm() {
         body: JSON.stringify({ email: form.get("email"), password: form.get("password") }),
       });
       if (response.ok) {
-        router.replace("/");
+        router.replace(nextPath);
+        router.refresh();
         return;
       }
       const body = (await response.json().catch(() => null)) as { message?: string } | null;
@@ -35,14 +42,19 @@ export function LoginForm() {
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-5">
+      {expired && !error && (
+        <p role="status" className="rounded-md border border-warn/30 bg-warn/10 px-3 py-2 text-sm text-warn">
+          Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.
+        </p>
+      )}
       <div className="flex flex-col gap-1.5">
         <label htmlFor="login-account" className="text-sm font-medium text-text">
-          Tài khoản
+          Email tài khoản
         </label>
         <input
           id="login-account"
           name="email"
-          type="text"
+          type="email"
           autoComplete="username"
           autoCapitalize="none"
           spellCheck={false}
@@ -81,8 +93,14 @@ export function LoginForm() {
       )}
       <button type="submit" disabled={pending} className={`${primary} h-11 w-full justify-center text-base`}>
         {pending && <span className="spinner" aria-hidden="true" />}
-        {pending ? "Đang đăng nhập..." : "Đăng nhập"}
+        {pending ? "Đang đăng nhập…" : "Đăng nhập"}
       </button>
+      <p className="text-center text-sm text-muted">
+        Chưa có tài khoản?{" "}
+        <Link href="/register" className="font-medium text-accent hover:underline">
+          Đăng ký tài khoản
+        </Link>
+      </p>
     </form>
   );
 }

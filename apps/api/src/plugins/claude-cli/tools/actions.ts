@@ -1669,6 +1669,9 @@ export const NOT_OFFERED: Record<string, string> = {
   'GET /writing/articles/{}/images/generated/{}':
     'File ảnh, Claude ở đây chỉ đọc chữ',
   'GET /images/generated/{}': 'File ảnh, Claude ở đây chỉ đọc chữ',
+  'GET /images/generated/{}/original': 'File ảnh gốc, Claude ở đây chỉ đọc chữ',
+  'POST /images/import':
+    'Trình duyệt gửi ảnh người dùng tạo từ Muse Extension vào thư viện',
   'POST /writing/assistant/ask': 'Trò chuyện với AI khác, Claude tự làm được',
   'GET /writing/health': 'Kiểm tra máy chủ, không phải chức năng',
   'POST /wordpress/publishes':

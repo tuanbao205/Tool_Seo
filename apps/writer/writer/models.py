@@ -494,6 +494,11 @@ class ArticleSeries(Camel):
     count: int = Field(ge=2, le=4)
 
 
+class AiModelSelection(Camel):
+    provider_id: str = Field(min_length=1, max_length=80)
+    model: str = Field(min_length=1, max_length=160)
+
+
 class ArticleMany(Camel):
     """The body of POST /writing/articles/many: one form per keyword, each written whole."""
     articles: list[ArticleCreate] = Field(min_length=1, max_length=15)
@@ -638,11 +643,6 @@ class OutlineChatTurn(Camel):
             return value
         half = CHAT_TURN_LIMIT // 2
         return f"{value[:half]}\n[…]\n{value[-half:]}"
-
-
-class AiModelSelection(Camel):
-    provider_id: str = Field(min_length=1, max_length=80)
-    model: str = Field(min_length=1, max_length=160)
 
 
 class GenerateOptions(Camel):

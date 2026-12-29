@@ -92,10 +92,15 @@ def test_suggest_subkeywords_falls_back_to_google_when_llm_fails():
     be = _FakeBe([
         "giá màng pe quấn pallet",
         "so sánh màng pe 17mic và 23mic",
+        "danh gia tu duy",  # irrelevant noise -> dropped
+        "gia mang pe quan pallet",  # accentless duplicate of accented -> dropped
     ])
     llm = _FakeLlm(error=LlmError("rate limit"))
     res = suggest_subkeywords(be, llm, "màng pe quấn pallet", count=5, page_type="mixed")
+    assert res["aiUsed"] is False
+    assert res["aiWarning"]
     assert len(res["items"]) == 2
+    assert res["items"][0]["keyword"] == "giá màng pe quấn pallet"
     assert res["items"][0]["pageType"] == "product"
     assert res["items"][0]["intent"] == "transactional"
     assert res["items"][1]["pageType"] == "blog"

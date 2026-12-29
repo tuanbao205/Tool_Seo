@@ -230,6 +230,8 @@ export type SubKeywordSuggestion = z.infer<typeof SubKeywordSuggestionSchema>;
 export const SuggestSubKeywordsResponseSchema = z.object({
   mainKeyword: z.string(),
   googleCount: z.number().int().min(0),
+  aiUsed: z.boolean().default(true),
+  aiWarning: z.string().nullable().default(null),
   items: z.array(SubKeywordSuggestionSchema),
 });
 export type SuggestSubKeywordsResponse = z.infer<typeof SuggestSubKeywordsResponseSchema>;

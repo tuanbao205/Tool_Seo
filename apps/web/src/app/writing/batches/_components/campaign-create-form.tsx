@@ -96,6 +96,7 @@ export function CampaignCreateForm() {
   const [suggestType, setSuggestType] = useState<"mixed" | "blog" | "product">("mixed");
   const [suggesting, setSuggesting] = useState(false);
   const [suggestSummary, setSuggestSummary] = useState<string | null>(null);
+  const [suggestWarning, setSuggestWarning] = useState<string | null>(null);
   const [manualOpen, setManualOpen] = useState(false);
   const [manualText, setManualText] = useState("");
 
@@ -176,6 +177,7 @@ export function CampaignCreateForm() {
     }
     setError(null);
     setSuggestSummary(null);
+    setSuggestWarning(null);
     if (!(await openMyClaude("writing"))) return;
 
     setSuggesting(true);
@@ -214,9 +216,16 @@ export function CampaignCreateForm() {
         }
         return [...prev, ...added];
       });
-      setSuggestSummary(
-        `Đã thêm ${res.items.length} từ khóa phụ (lọc từ ${res.googleCount} gợi ý Google Việt Nam + AI chia góc độc lập).`,
-      );
+      if (res.aiUsed) {
+        setSuggestSummary(
+          `Đã thêm ${res.items.length} từ khóa phụ có dấu chuẩn (lọc từ ${res.googleCount} gợi ý Google Việt Nam + AI chia góc độc lập).`,
+        );
+      } else {
+        setSuggestWarning(
+          res.aiWarning ||
+            `AI chưa lọc được nên đang hiển thị tạm ${res.items.length} gợi ý từ Google Việt Nam.`,
+        );
+      }
     } catch (cause) {
       setError(errorMessage(cause));
     } finally {
@@ -562,6 +571,11 @@ export function CampaignCreateForm() {
         {suggestSummary && (
           <p role="status" className="text-xs text-ok">
             {suggestSummary}
+          </p>
+        )}
+        {suggestWarning && (
+          <p role="status" className="rounded-lg bg-warn/8 px-3 py-2 text-xs text-warn">
+            {suggestWarning}
           </p>
         )}
 

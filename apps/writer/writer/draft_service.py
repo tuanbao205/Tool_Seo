@@ -353,6 +353,7 @@ class DraftService:
     def __init__(self, store: Store, be: BeClient, llm: Llm, concurrency: int = 4, knowledge_dir: str = "./data/knowledge", cluster: int = 2,
                  refine: bool = True, external_links: str = "[]", site_url: str = "https://hupuna.com"):
         self.store, self.be, self.llm = store, be, llm
+        self.site_url = site_url
         self.pages = SitePages(be, site_url)
         self.external_links = external_links
         self.knowledge_dir = knowledge_dir

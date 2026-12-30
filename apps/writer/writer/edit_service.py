@@ -6,6 +6,7 @@ from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextvars import copy_context
 from hashlib import sha256
+from urllib.parse import urlsplit
 
 from writer import views
 from writer.be_client import BeError
@@ -15,13 +16,14 @@ from writer.encyclopedia import is_encyclopedia
 from writer.errors import ApiError
 from writer.llm import LlmError, LlmIncomplete
 from writer.line_breaks import with_real_breaks
-from writer.links import LinkPicks, Target, check_picks, deterministic_picks, live_links, position_for_anchor
+from writer.links import LinkPicks, Target, _bare, check_picks, deterministic_picks, live_links, position_for_anchor, same_topic
 from writer.models import DraftAiEdit, DraftChatModelOutput, DraftDoc, DraftLink, ReviewEdits
 from writer.refine import safe_fill
 from writer.outline_service import current_outline, dump, findings_text, fixable
 from writer.outside import external_targets, is_allowed
 from writer.parts import INTRO, Part, heading_of, make_part, other_headings, parts_of
 from writer.prompts import load_prompt
+from writer.site_products import names_other_season, names_other_use, names_place, names_size
 from writer.sse import event
 from writer.targeting import (
     find_target_candidates,
@@ -122,6 +124,22 @@ def _section_ids(outline: dict) -> dict[int, str]:
     return result
 
 
+def _site_host(url: str | None) -> str:
+    if not url:
+        return ""
+    try:
+        return (urlsplit(url).hostname or "").lower().removeprefix("www.")
+    except ValueError:
+        return ""
+
+
+def _matches_target_site(url: str, target_site_url: str | None) -> bool:
+    expected = _site_host(target_site_url)
+    if not expected:
+        return True
+    return _site_host(url) == expected
+
+
 class EditService(DraftService):
     def save(self, article_id: int, doc: DraftDoc, user: str) -> dict:
         article = views.require_article(self.store, article_id)
@@ -154,6 +172,16 @@ class EditService(DraftService):
         texts = {INTRO: draft["intro"], **{i: s["text"] for i, s in enumerate(draft["sections"])}}
         section_ids = _section_ids(outline)
         planned = _planned_targets(outline, external_links)
+        effective_site_url = article.get("target_site_url") or self.site_url
+        if planned is not None and article.get("target_site_url"):
+            # If the article's target website was switched after the outline was created,
+            # ignore stale internal planned targets belonging to another domain.
+            if any(
+                t.kind != "external" and not _matches_target_site(t.url, effective_site_url)
+                for items in planned.values()
+                for t in items
+            ):
+                planned = None
         allowed_external = {target.url for target in external_targets(external_links)}
         old_links = content.get("links", [])
         validated = []
@@ -259,10 +287,22 @@ class EditService(DraftService):
                         {**section, "linkTargets": item.get("targets", [])} for section, item in zip(sections, frozen)
                     ]}}
             targets_by_section = _planned_targets(outline, external_links)
+            target_site_url = article.get("target_site_url")
+            effective_site_url = target_site_url or self.site_url
+            if targets_by_section is not None and target_site_url:
+                if any(
+                    t.kind != "external" and not _matches_target_site(t.url, effective_site_url)
+                    for items in targets_by_section.values()
+                    for t in items
+                ):
+                    targets_by_section = None
             if targets_by_section is None:
-                targets = [Target.model_validate(target) for target in self.be.link_targets(
-                    [article["focus_keyword"], *article["secondary"]],
-                )]
+                raw_list = (
+                    self.be.link_targets([article["focus_keyword"], *article["secondary"]], site_url=target_site_url)
+                    if target_site_url
+                    else self.be.link_targets([article["focus_keyword"], *article["secondary"]])
+                )
+                targets = [Target.model_validate(target) for target in raw_list]
                 targets += external_targets(external_links)
             else:
                 targets = list({(target.id, target.url): target for section in targets_by_section.values()
@@ -397,6 +437,218 @@ class EditService(DraftService):
             }
         except (LlmError, BeError) as error:
             raise ApiError(502, "LINKS_FAILED", str(error)) from None
+
+    def relink_site(
+        self,
+        article_id: int,
+        target_site_id: str | None,
+        target_site_url: str | None,
+        external_links: str,
+        user: str,
+    ) -> dict:
+        """Switches article target website, drops off-domain internal links, keeps external links, and inserts links from the new website."""
+        clean_id = (target_site_id or "").strip() or None
+        clean_url = (target_site_url or "").strip().rstrip("/") or None
+        article = views.require_article(self.store, article_id)
+        was_approved = article.get("status") == "approved"
+        self.store.update_article(
+            article_id,
+            target_site_id=clean_id,
+            target_site_url=clean_url,
+            idea_links=None,
+        )
+        article = views.require_article(self.store, article_id)
+        if not article.get("draft_version_id"):
+            return {
+                "articleId": article_id,
+                "targetSiteId": clean_id,
+                "targetSiteUrl": clean_url,
+                "removedCount": 0,
+                "addedCount": 0,
+                "totalLinks": 0,
+                "note": "Đã cập nhật website đích. Link của website mới sẽ tự áp dụng khi viết bài.",
+            }
+
+        outline = current_outline(self.store, article)["content"]
+        draft_version = current_draft(self.store, article)
+        content = draft_version["content"]
+        draft = content["draft"]
+        parts = {INTRO: draft["intro"], **{i: s["text"] for i, s in enumerate(draft["sections"])}}
+        section_ids = _section_ids(outline)
+        effective_site_url = clean_url or self.site_url
+
+        old_links = live_links(parts, list(content.get("links", [])), section_ids)
+        kept_links = [
+            link for link in old_links
+            if link.get("kind") == "external" or _matches_target_site(str(link.get("url") or ""), effective_site_url)
+        ]
+        removed_count = len(old_links) - len(kept_links)
+
+        # Fetch and quality-filter internal candidates strictly for the new website
+        # (same_topic, no unrelated locality/season/other-use, no single-size SKUs for general articles).
+        focus = article["focus_keyword"]
+        secondary = article.get("secondary", [])
+        topic = " ".join([focus, *secondary])
+        asks_size = names_size(topic)
+        asks_place = names_place(topic)
+        try:
+            terms = [focus, *secondary]
+            raw_targets = self.be.link_targets(terms, site_url=clean_url) if clean_url else self.be.link_targets(terms)
+        except BeError as error:
+            raise ApiError(502, "LINKS_FAILED", str(error)) from None
+
+        targets: list[Target] = []
+        for raw in (raw_targets if isinstance(raw_targets, list) else []):
+            if not isinstance(raw, dict):
+                continue
+            url = str(raw.get("url") or "")
+            title = str(raw.get("title") or "").strip()
+            if not title or not _matches_target_site(url, effective_site_url):
+                continue
+            if not same_topic(title, [focus, *secondary]):
+                continue
+            if names_other_use(title, focus) or names_other_season(title, topic):
+                continue
+            if not asks_place and names_place(title):
+                continue
+            if not asks_size and names_size(title):
+                continue
+            try:
+                targets.append(Target.model_validate(raw))
+            except ValueError:
+                continue
+
+        kept_models = [DraftLink.model_validate(l) for l in kept_links]
+        added_links: list[dict] = []
+        note = ""
+
+        if targets:
+            eligible_by_section = {index: targets for index in parts}
+            deterministic = check_picks(
+                deterministic_picks(parts, eligible_by_section),
+                parts,
+                targets,
+                kept_models,
+            )
+            used_anchors = {_bare(l.anchor) for l in kept_models}
+            focus_bare = _bare(focus)
+            filtered_det = []
+            for pick, target in deterministic:
+                a_key = _bare(pick.anchor)
+                if a_key in used_anchors or a_key == focus_bare:
+                    continue
+                used_anchors.add(a_key)
+                filtered_det.append((pick, target))
+            deterministic = filtered_det
+
+            selected_urls = {target.url for _, target in deterministic}
+            det_models: list[DraftLink] = []
+            for pick, target in deterministic:
+                position = position_for_anchor(parts[pick.section_index], pick.anchor)
+                if position is None:
+                    continue
+                det_models.append(DraftLink(
+                    section_index=pick.section_index,
+                    section_id=section_ids.get(pick.section_index),
+                    target_id=target.id,
+                    title=target.title,
+                    anchor=pick.anchor,
+                    quote=position["quote"],
+                    start=position["start"],
+                    end=position["end"],
+                    version_id=draft_version["id"],
+                    url=target.url,
+                    kind="internal",
+                ))
+
+            remaining_targets = [t for t in targets if t.url not in selected_urls]
+            base_models = [*kept_models, *det_models]
+            internal_count = sum(l.kind == "internal" for l in base_models)
+            ai_pairs = []
+            if remaining_targets and internal_count < 4:
+                body = "\n\n".join(
+                    f"[mục {i}] {'Mở bài' if i == INTRO else draft['sections'][i]['heading']}\n{text}"
+                    for i, text in parts.items() if text
+                )
+                pages = "\n".join(
+                    " | ".join(
+                        v for v in (
+                            t.id,
+                            t.kind,
+                            t.title,
+                            (t.summary or "")[:160],
+                            t.purpose or "",
+                        ) if v
+                    )
+                    for t in remaining_targets
+                )
+                chosen = "\n".join(f"mục {l.section_index}: {l.anchor}" for l in base_models) or "(chưa có)"
+                question = "\n".join([
+                    tagged("du_lieu", f"Bài cần gắn link:\n{body}"),
+                    tagged("trang_dich", pages),
+                    tagged("link_da_co", chosen),
+                ])
+                try:
+                    picks = self.llm.json_call(
+                        "links", load_prompt("writer", task="links"), self._cached(article, outline),
+                        question, LinkPicks, 1500,
+                    ).links
+                    checked_ai = check_picks(picks, parts, remaining_targets, base_models)
+                    for pick, target in checked_ai:
+                        a_key = _bare(pick.anchor)
+                        if a_key in used_anchors or a_key == focus_bare or len(pick.anchor.split()) < 3:
+                            continue
+                        used_anchors.add(a_key)
+                        ai_pairs.append((pick, target))
+                except LlmError:
+                    ai_pairs = []
+
+            for pick, target in [*deterministic, *ai_pairs]:
+                position = position_for_anchor(parts[pick.section_index], pick.anchor)
+                if position is None:
+                    continue
+                item = {
+                    "sectionIndex": pick.section_index,
+                    "targetId": target.id,
+                    "title": target.title,
+                    "anchor": pick.anchor,
+                    **position,
+                    "versionId": draft_version["id"],
+                    "url": target.url,
+                    "kind": "internal",
+                }
+                if section_ids.get(pick.section_index):
+                    item["sectionId"] = section_ids[pick.section_index]
+                added_links.append(item)
+            if not added_links:
+                note = f"Website {_site_host(effective_site_url)} chưa có bài khớp sâu với ngữ cảnh bài viết (đã gỡ link cũ, không ép gắn)."
+        else:
+            note = f"Website {_site_host(effective_site_url)} chưa có bài phù hợp chủ đề để gắn link nội bộ (đã gỡ link cũ, không ép gắn)."
+
+        final_links = live_links(parts, [*kept_links, *added_links], section_ids)
+        incoming = {k: v for k, v in content.items() if k != "linkSuggestions"}
+        incoming["links"] = final_links
+        report = self.check(article, outline, incoming)
+        version = self._save(
+            article_id,
+            incoming,
+            report,
+            "user",
+            f"Cập nhật link theo {_site_host(effective_site_url) or 'website mới'}",
+            user,
+        )
+        if was_approved and (not report or report.get("passed", True)):
+            self.store.update_article(article_id, status="approved", approved_version_id=version)
+
+        return {
+            "articleId": article_id,
+            "targetSiteId": clean_id,
+            "targetSiteUrl": clean_url,
+            "removedCount": removed_count,
+            "addedCount": len(added_links),
+            "totalLinks": len(final_links),
+            "note": note,
+        }
 
     def prepare_ai_edit(self, article_id: int, body: DraftAiEdit) -> tuple[int, str, int, int]:
         article = views.require_article(self.store, article_id)

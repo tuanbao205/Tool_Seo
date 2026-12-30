@@ -100,8 +100,11 @@ class BeClient:
         self._products_cached_at = now
         return products
 
-    def link_targets(self, terms: list[str]) -> list[dict]:
-        return self._call("GET", "/catalog/link-targets", params=[("q", t) for t in terms if t.strip()])
+    def link_targets(self, terms: list[str], site_url: str | None = None) -> list[dict]:
+        params = [("q", t) for t in terms if t.strip()]
+        if site_url and site_url.strip():
+            params.append(("siteUrl", site_url.strip()))
+        return self._call("GET", "/catalog/link-targets", params=params)
 
     def term_pages(self, names: list[str]) -> list[dict]:
         """Bài trên website có thể cho biết vật trong từ khóa là gì."""

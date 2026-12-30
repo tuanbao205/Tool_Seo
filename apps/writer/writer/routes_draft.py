@@ -18,12 +18,21 @@ from writer.sse import locked_sse, sse
 router = APIRouter(prefix="/writing/articles/{article_id}")
 
 
-def _drafts(request: Request) -> DraftService:
+def _site_url_for(request: Request, article_id: int | None = None) -> str:
+    s = request.app.state
+    if article_id is not None:
+        article = s.store.get_article(article_id)
+        if article and article.get("target_site_url"):
+            return str(article["target_site_url"])
+    return s.settings.site_url
+
+
+def _drafts(request: Request, article_id: int | None = None) -> DraftService:
     s = request.app.state
     # EditService so that generate can also suggest links once the draft is saved.
     return EditService(s.store, s.be, s.llm, s.settings.writer_concurrency, s.settings.knowledge_dir,
                        cluster=s.settings.writer_cluster, refine=s.settings.writer_refine,
-                       external_links=s.settings.external_links, site_url=s.settings.site_url)
+                       external_links=s.settings.external_links, site_url=_site_url_for(request, article_id))
 
 
 @router.post("/outline/approve")
@@ -45,7 +54,7 @@ def write(
     if article["draft_version_id"]:
         raise ApiError(409, "HAS_DRAFT", "Bài đã có nội dung. Tải lại trang để xem.")
     ai_model = body.ai_model if body else None
-    outlines, drafts = _outlines(request), _drafts(request)
+    outlines, drafts = _outlines(request), _drafts(request, article_id)
     outline = views.version_of(store, article["outline_version_id"])
     # Dàn ý người dùng đã sửa thì AI không tự viết lại; còn lỗi chặn thì để họ xem.
     theirs = bool(outline) and outline["author"] == "user"
@@ -80,7 +89,7 @@ def generate(
 
     return locked_sse(store, article_id, lambda: stream_with_model(
         ai_model.provider_id if ai_model else None, ai_model.model if ai_model else None,
-        _drafts(request).generate(article_id, user, body.resume if body else False),
+        _drafts(request, article_id).generate(article_id, user, body.resume if body else False),
     ))
 
 
@@ -100,7 +109,7 @@ def regenerate(
 
     return locked_sse(store, article_id, lambda: stream_with_model(
         ai_model.provider_id if ai_model else None, ai_model.model if ai_model else None,
-        _drafts(request).regenerate(article_id, index, user),
+        _drafts(request, article_id).regenerate(article_id, index, user),
     ))
 
 
@@ -132,31 +141,51 @@ class SkipRemoval(Camel):
     expected_version_id: int | None = None
 
 
-def _edits(request: Request) -> EditService:
+def _edits(request: Request, article_id: int | None = None) -> EditService:
     s = request.app.state
-    return EditService(s.store, s.be, s.llm, s.settings.writer_concurrency)
+    return EditService(
+        s.store, s.be, s.llm, s.settings.writer_concurrency,
+        site_url=_site_url_for(request, article_id),
+    )
 
 
 @router.put("/draft")
 def save_draft(request: Request, article_id: int, body: DraftDoc, user: str = User) -> dict:
-    return _held(request, article_id, lambda: _edits(request).save(article_id, body, user))
+    return _held(request, article_id, lambda: _edits(request, article_id).save(article_id, body, user))
 
 
 class DraftLinksBody(Camel):
     links: list[DraftLink]
 
 
+class RelinkSiteBody(Camel):
+    target_site_id: str | None = Field(default=None, max_length=120)
+    target_site_url: str | None = Field(default=None, max_length=300)
+
+
 @router.put("/draft/links")
 def save_links(request: Request, article_id: int, body: DraftLinksBody, user: str = User) -> dict:
     external_links = request.app.state.settings.external_links
-    return _held(request, article_id, lambda: _edits(request).set_links(article_id, body.links, user, external_links))
+    return _held(request, article_id, lambda: _edits(request, article_id).set_links(article_id, body.links, user, external_links))
 
 
 @router.post("/draft/links/suggest")
 def suggest_links(request: Request, article_id: int, user: str = User) -> dict:
     external = request.app.state.settings.external_links
     # No article lock, như draft/fix: không ghi gì nên PresenceBar không reload làm mất danh sách gợi ý.
-    return _edits(request).suggest_links(article_id, external)
+    return _edits(request, article_id).suggest_links(article_id, external)
+
+
+@router.post("/relink-site")
+def relink_site(request: Request, article_id: int, body: RelinkSiteBody, user: str = User) -> dict:
+    external = request.app.state.settings.external_links
+    return _held(
+        request,
+        article_id,
+        lambda: _edits(request, article_id).relink_site(
+            article_id, body.target_site_id, body.target_site_url, external, user,
+        ),
+    )
 
 
 @router.post("/draft/ai-edit")

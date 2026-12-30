@@ -38,7 +38,8 @@ _ASK = re.compile(r"^(?:giá|mua|bán|đặt|báo giá|kích thước|độ dày
 _PLACES = re.compile(
     r"\s+(?:hà nội|bình dương|đà nẵng|thủ đức|nha trang|sài gòn|đồng nai|hải phòng|cần thơ|long an|bắc ninh|tp\.?\s*hcm|hồ chí minh|hcm|"
     r"cầu giấy|đống đa|hoàng mai|thanh xuân|long biên|hà đông|hai bà trưng|ba đình|nam từ liêm|bắc từ liêm|gia lâm|đông anh|thanh trì|"
-    r"nhà bè|bình chánh|củ chi|hóc môn|gò vấp|tân bình|bình thạnh|bình tân|tân phú|phú nhuận|"
+    r"tây hồ|hoàn kiếm|sóc sơn|mê linh|hoài đức|đan phượng|thường tín|phú xuyên|thanh oai|chương mỹ|ứng hòa|ba vì|sơn tây|quốc oai|thạch thất|mỹ đức|"
+    r"nhà bè|bình chánh|củ chi|hóc môn|gò vấp|tân bình|bình thạnh|bình tân|tân phú|phú nhuận|quận\s+\d+|"
     r"sơn la|hòa bình|thái nguyên|bắc giang|hưng yên|hải dương|hà nam|nam định|thái bình|ninh bình|thanh hóa|nghệ an|vinh|"
     r"quảng ninh|phú thọ|vĩnh phúc|lào cai|yên bái|lạng sơn|hà tĩnh|quảng nam|huế|vũng tàu|tây ninh|bình phước|tiền giang|đắk lắk|gia lai|lâm đồng)(?!\w)",
     re.IGNORECASE)
@@ -80,8 +81,13 @@ def things_named(texts: list[str]) -> list[str]:
     return list(dict.fromkeys(found))
 
 
+_LOCAL_TITLE_RE = re.compile(
+    r"(?:địa chỉ|cửa hàng|nơi bán|mua bán|cung cấp)\b.*\b(?:tại|ở)\s+(?!(?:nhà|xưởng|kho|shop|cửa hàng|việt nam|hupuna)\b)[A-ZĐÀÁẢÃẠÂẦẤẨẪẬĂẰẮẲẴẶÈÉẺẼẸÊỀẾỂỄỆÌÍỈĨỊÒÓỎÕỌÔỒỐỔỖỘƠỜỚỞỠỢÙÚỦŨỤƯỪỨỬỮỰỲÝỶỸỴ]",
+)
+
+
 def names_place(text: str) -> bool:
-    return bool(_PLACES.search(f" {text}"))
+    return bool(_PLACES.search(f" {text}") or _LOCAL_TITLE_RE.search(text))
 
 
 def _use_words(text: str) -> set[str]:
@@ -112,8 +118,8 @@ def names_other_season(title: str, focus: str) -> bool:
 
 
 def names_size(title: str) -> bool:
-    """Trang của đúng một cỡ, như "Hộp carton 20x15x10cm"."""
-    return re.search(r"\d\s*[x×]\s*\d", title, re.IGNORECASE) is not None
+    """Trang của đúng một cỡ, như "Hộp carton 20x15x10cm" hay "Hộp carton nắp gài 3 lớp size 35"."""
+    return re.search(r"\d\s*[x×]\s*\d|\b(?:size|cỡ)\s*\d+\b", title, re.IGNORECASE) is not None
 
 
 def is_near_product(title: str, focus: str) -> bool:

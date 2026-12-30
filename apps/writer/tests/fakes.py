@@ -81,8 +81,11 @@ class FakeBe:
     def term_pages(self, names):
         return []
 
-    def link_targets(self, terms):
+    def link_targets(self, terms, site_url=None):
         self.link_calls.append(list(terms))
+        if not hasattr(self, "link_site_urls"):
+            self.link_site_urls = []
+        self.link_site_urls.append(site_url)
         if isinstance(self.targets, Exception):
             raise self.targets
         return self.targets

@@ -466,6 +466,8 @@ class ArticleCreate(Camel):
     """facts: "Thông tin của Hupuna cho bài này", the only source for level-3 facts."""
     facts: str = Field(default="", max_length=2000)
     competitor_run_id: int | None = None
+    target_site_id: str | None = Field(default=None, max_length=120)
+    target_site_url: str | None = Field(default=None, max_length=300)
     style: WritingStyle = WritingStyle()
 
     @model_validator(mode="after")
@@ -600,6 +602,8 @@ class ArticleDetail(Camel):
     facts: str = ""
     competitor_run_id: int | None = None
     product_ids: list[int] | None = None
+    target_site_id: str | None = None
+    target_site_url: str | None = None
     style: WritingStyle
     status: ArticleStatus
     outline: OutlineDoc | None

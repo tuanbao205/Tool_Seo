@@ -256,12 +256,16 @@ def check_picks(
     return kept
 
 
+_SIZE_TITLE = re.compile(r"\d\s*[x×]\s*\d|\b(?:size|cỡ)\s*\d+\b", re.IGNORECASE)
+
+
 def deterministic_picks(parts: dict[int, str], targets_by_section: dict[int, list[Target]]) -> list[LinkPick]:
-    """Find existing exact title phrases; never invent anchor text or move a target to another section."""
+    """Find existing exact title phrases; never invent anchor text, repeat the same anchor, or match generic 2-word fragments onto specific size SKUs."""
     picks = []
     for index, targets in targets_by_section.items():
         text = parts.get(index, "")
         for target in targets:
+            is_size_target = bool(_SIZE_TITLE.search(target.title))
             name = page_name(target.title)
             whole = re.search(rf"(?<!\w){re.escape(name)}(?!\w)", text, re.IGNORECASE) if len(name.split()) >= STRONG_WORDS else None
             if whole and _is_name(whole.group(), target.title) and len(_occurrences(text, whole.group())) == 1 and not _blocked(text, *whole.span()):
@@ -269,12 +273,14 @@ def deterministic_picks(parts: dict[int, str], targets_by_section: dict[int, lis
                                       reason="Tên trang đích xuất hiện trọn vẹn trong mục này."))
                 continue
             words = target.title.split()
-            for size in range(min(MAX_WORDS, len(words)), MIN_WORDS - 1, -1):
+            for size in range(min(MAX_WORDS, len(words)), STRONG_WORDS - 1, -1):
                 anchor = None
                 for offset in range(len(words) - size + 1):
                     phrase = " ".join(words[offset:offset + size])
+                    if is_size_target and not re.search(r"\d", phrase):
+                        continue
                     match = re.search(rf"(?<!\w){re.escape(phrase)}(?!\w)", text, re.IGNORECASE)
-                    if (match and _topic_words(phrase) and not _dangling(phrase)
+                    if (match and _topic_words(phrase) >= 2 and not _dangling(phrase)
                             and len(_occurrences(text, match.group())) == 1 and not _blocked(text, *match.span())):
                         anchor = match.group()
                         break
@@ -282,8 +288,17 @@ def deterministic_picks(parts: dict[int, str], targets_by_section: dict[int, lis
                     picks.append(LinkPick(section_index=index, anchor=anchor, target_id=target.id,
                                           reason="Tên trang đích xuất hiện trong câu phù hợp với mục này."))
                     break
-    # The fullest name wins: "hộp carton nắp gài" must not lose its place to another page's "hộp carton".
-    return sorted(picks, key=lambda pick: -len(pick.anchor.split()))
+    # The fullest name wins, and never reuse the exact same anchor phrase for multiple different URLs.
+    ordered = sorted(picks, key=lambda pick: -len(pick.anchor.split()))
+    deduped: list[LinkPick] = []
+    seen_anchors: set[str] = set()
+    for pick in ordered:
+        key = _bare(pick.anchor)
+        if key in seen_anchors:
+            continue
+        seen_anchors.add(key)
+        deduped.append(pick)
+    return deduped
 
 
 def live_links(parts: dict[int, str], links: list[dict], section_ids: dict[int, str] | None = None) -> list[dict]:

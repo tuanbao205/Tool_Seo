@@ -17,6 +17,7 @@ ARTICLE_DEFAULTS = {
     "intents": [], "intent_layout": "blocks", "page_type": "blog", "source_url": None, "source_json": None,
     "research_mode": False, "campaign_only": False, "notes": "", "facts": "", "research": None, "competitor_run_id": None,
     "custom_prompt": "", "custom_prompt_mode": "blend", "custom_research": "",
+    "target_site_id": None, "target_site_url": None,
     "product_ids": None,
     "status": "new", "outline_version_id": None, "draft_version_id": None, "approved_version_id": None,
     "outline_approval_version_id": None,

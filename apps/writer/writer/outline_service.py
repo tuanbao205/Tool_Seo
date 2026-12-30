@@ -236,9 +236,11 @@ class OutlineService:
                 examples.append("\n".join(lines))
             parts.append(tagged("heading_bai_hupuna", "\n\n".join(examples)))
         if style.get("addLinks", True):
+            target_site_url = article.get("target_site_url")
             if article.get("idea_links") is None:
                 article["idea_links"] = self.idea_links(
                     article["focus_keyword"], article.get("secondary", []), article.get("source_url"),
+                    site_url=target_site_url,
                 )
             if article["idea_links"]:
                 rows = [
@@ -446,7 +448,7 @@ class OutlineService:
         except ValueError:
             return False
 
-    def _addable(self, target: dict) -> bool:
+    def _addable(self, target: dict, site_url: str | None = None) -> bool:
         """A link added after the outline was made: a page of our site, or an allowed outside link."""
         url = target.get("url")
         if not self._valid_target_url(url):
@@ -457,7 +459,7 @@ class OutlineService:
                 return any(item.get("url") == url for item in allowed)
             except (ValueError, TypeError, AttributeError):
                 return False
-        site = urlsplit(getattr(self._settings, "site_url", "")).hostname or ""
+        site = urlsplit(site_url or getattr(self._settings, "site_url", "")).hostname or ""
         return urlsplit(url).hostname.removeprefix("www.") == site.removeprefix("www.")
 
     def _add_section_links(self, article: dict, section: dict, others: list[dict], evidence: list[dict]) -> None:
@@ -465,6 +467,7 @@ class OutlineService:
         scoped = self._snapshot_targets(
             Outline.model_construct(sections=[OutlineSection.model_validate(section)]), evidence,
             article["focus_keyword"], article.get("secondary", []), article.get("source_url"),
+            site_url=article.get("target_site_url"),
         )
         current = section.get("linkTargets") or []
         used = {target["url"] for item in [*others, section] for target in item.get("linkTargets") or []}
@@ -472,23 +475,24 @@ class OutlineService:
         section["linkTargets"] = (current + found)[:2]
 
     def _snapshot_targets(self, outline: Outline, evidence: list[dict], focus: str,
-                          secondary: list[str], source_url: str | None = None) -> dict[int, list[dict]]:
+                          secondary: list[str], source_url: str | None = None,
+                          site_url: str | None = None) -> dict[int, list[dict]]:
         terms = list(dict.fromkeys(
             value.strip()
             for section in outline.sections
             for value in (section.heading, *section.must_cover, *section.terms)
             if value.strip()
         ))
-        targets = self._link_candidates([focus, *secondary, *terms], evidence, source_url)
+        targets = self._link_candidates([focus, *secondary, *terms], evidence, source_url, site_url=site_url)
         return self._match_targets(outline, targets)
 
     def idea_links(self, focus: str, secondary: list[str], source_url: str | None = None,
-                   skip: frozenset[str] = frozenset()) -> list[dict]:
+                   skip: frozenset[str] = frozenset(), site_url: str | None = None) -> list[dict]:
         # Hỏi riêng từ khóa chính trước: hơn chục từ khóa phụ hỏi chung thì trang trùng nhiều chữ lặt vặt lấn mất trang đúng món.
-        candidates = self._link_candidates([focus], [], source_url)
+        candidates = self._link_candidates([focus], [], source_url, site_url=site_url)
         if secondary:
             known = {t["url"] for t in candidates}
-            candidates += [t for t in self._link_candidates([focus, *secondary], [], source_url) if t["url"] not in known]
+            candidates += [t for t in self._link_candidates([focus, *secondary], [], source_url, site_url=site_url) if t["url"] not in known]
         thing = bare_name(product_name(focus))
 
         def fits(t: dict) -> bool:
@@ -497,7 +501,7 @@ class OutlineService:
 
         if thing != focus and not any(map(fits, candidates)):
             # Từ khóa dài chỉ khớp bài viết; tìm thêm bằng tên món để có trang sản phẩm.
-            candidates += [t for t in self._link_candidates([thing], [], source_url) if t["kind"] == "product"]
+            candidates += [t for t in self._link_candidates([thing], [], source_url, site_url=site_url) if t["kind"] == "product"]
         selected = {}
         counts = {True: 0, False: 0}
         topic = " ".join([focus, *secondary])
@@ -537,7 +541,7 @@ class OutlineService:
             selected[target["url"]] = {"purpose": purpose, **target}
         return list(selected.values())
 
-    def _link_named_things(self, sections: list[dict], source_url: str | None) -> None:
+    def _link_named_things(self, sections: list[dict], source_url: str | None, site_url: str | None = None) -> None:
         """Từ khóa như "mã FEFCO" không phải món nào nên website không có trang trùng tên;
         khi đó heading gọi tên món nào thì mục ấy dẫn tới trang của món đó."""
         used: set[str] = set()
@@ -548,7 +552,7 @@ class OutlineService:
                     continue
                 asked.add(thing)
                 words = set(thing.split())
-                page = next((t for t in self.idea_links(thing, [], source_url)
+                page = next((t for t in self.idea_links(thing, [], source_url, site_url=site_url)
                              if t["kind"] != "external" and t["url"] not in used and "đựng" not in t["title"].lower()
                              and not self._different_layers(fold(section["heading"]), fold(t["title"]))
                              and words <= set(re.findall(r"\w+", t["title"].lower()))), None)
@@ -556,15 +560,19 @@ class OutlineService:
                     section["linkTargets"] = [*(section.get("linkTargets") or []), page]
                     used.add(page["url"])
 
-    def _link_candidates(self, terms: list[str], evidence: list[dict], source_url: str | None) -> list[dict]:
+    def _link_candidates(self, terms: list[str], evidence: list[dict], source_url: str | None,
+                         site_url: str | None = None) -> list[dict]:
         terms = list(dict.fromkeys(terms))
         try:
-            raw_targets = self.be.link_targets(terms)
+            raw_targets = self.be.link_targets(terms, site_url=site_url) if site_url else self.be.link_targets(terms)
         except BeError:
             raw_targets = []
         targets = []
         allowed_evidence = {item["id"] for item in evidence}
         source = urlsplit(source_url) if self._valid_target_url(source_url) else None
+        main_host = (urlsplit(getattr(self._settings, "site_url", "")).hostname or "").removeprefix("www.")
+        target_host = (urlsplit(site_url).hostname or "").removeprefix("www.") if site_url else ""
+        is_other_site = bool(target_host and main_host and target_host != main_host)
 
         def add(raw: dict, fallback: bool = False) -> None:
             kind = raw.get("kind")
@@ -599,7 +607,7 @@ class OutlineService:
             for item in raw_targets:
                 if isinstance(item, dict):
                     add(item)
-        if not targets:
+        if not targets and not is_other_site:
             try:
                 products = self.be.products()
             except BeError:
@@ -676,10 +684,14 @@ class OutlineService:
             elif "linkTargets" in section and reserved:
                 section["linkTargets"] = [t for t in section["linkTargets"] if t["url"] not in reserved]
         add_new = add_new and style_of(article["style"]).get("addLinks", True)
+        target_site_url = article.get("target_site_url")
         available = article.get("idea_links")
         if add_new and any("linkTargets" not in section for section in sections):
             if available is None:
-                available = self.idea_links(article["focus_keyword"], article.get("secondary", []), article.get("source_url"))
+                available = self.idea_links(
+                    article["focus_keyword"], article.get("secondary", []), article.get("source_url"),
+                    site_url=target_site_url,
+                )
             used = {t["url"] for section in sections for t in section.get("linkTargets", [])}
             remaining = [s for s in sections if "linkTargets" not in s]
             matches = self._match_targets(
@@ -691,7 +703,11 @@ class OutlineService:
         if add_new:
             self._top_up_links(available or [], sections, previous)
             if not any(target["kind"] != "external" for s in sections for target in s.get("linkTargets") or []):
-                self._link_named_things([s for s in sections if fold(s["heading"]) not in previous], article.get("source_url"))
+                self._link_named_things(
+                    [s for s in sections if fold(s["heading"]) not in previous],
+                    article.get("source_url"),
+                    site_url=target_site_url,
+                )
         for section in sections:
             section.setdefault("linkTargets", [])
         return {index: section["linkTargets"] for index, section in enumerate(sections)}
@@ -1076,7 +1092,7 @@ class OutlineService:
             if not isinstance(source_ids, list) or any(not isinstance(value, str) or value not in allowed_ids for value in source_ids):
                 raise ApiError(422, "UNKNOWN_EVIDENCE", "Mục dàn ý tham chiếu chứng cứ không thuộc snapshot")
             section["sourceIds"] = list(dict.fromkeys(source_ids))
-            if any(allowed_targets.get(target["targetId"]) != target and not self._addable(target)
+            if any(allowed_targets.get(target["targetId"]) != target and not self._addable(target, article.get("target_site_url"))
                    for target in section.get("linkTargets", [])):
                 raise ApiError(422, "UNKNOWN_LINK_TARGET", "Trang đích không thuộc dàn ý đã lưu")
         incoming["evidence"] = previous_evidence

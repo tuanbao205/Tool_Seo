@@ -82,13 +82,17 @@ class SitePages:
         self.host = (urlsplit(site_url).hostname or "").removeprefix("www.")
         self._known: dict[str, tuple[float, str]] = {}
 
-    def notes(self, target: dict) -> str:
+    def notes(self, target: dict, site_url: str | None = None) -> str:
         """Ghi chép từ trang đích; không đọc được trang thì dùng phần tóm tắt có sẵn."""
         url = target["url"]
         known = self._known.get(url)
         if known and time.monotonic() < known[0]:
             return known[1]
-        read = self._product(url) if target.get("kind") == "product" else self._post(url, target.get("kind"))
+        expected_host = (urlsplit(site_url).hostname or "").removeprefix("www.") if site_url else self.host
+        if target.get("kind") == "product":
+            read = self._product(url) if (not expected_host or expected_host == self.host) else ""
+        else:
+            read = self._post(url, target.get("kind"), expected_host)
         if len(self._known) >= 300:
             self._known.clear()
         notes = read or (target.get("summary") or "")[:400]
@@ -103,10 +107,11 @@ class SitePages:
         found = next((p for p in products if str(p.get("url") or "").rstrip("/") == url.rstrip("/")), None)
         return notes_of(str(found.get("description") or "")) if found else ""
 
-    def _post(self, url: str, kind: str | None) -> str:
+    def _post(self, url: str, kind: str | None, expected_host: str | None = None) -> str:
         parts = urlsplit(url)
         slug = parts.path.strip("/").split("/")[-1]
-        if not slug or not self.host or (parts.hostname or "").removeprefix("www.") != self.host:
+        allowed_host = expected_host or self.host
+        if not slug or not allowed_host or (parts.hostname or "").removeprefix("www.") != allowed_host:
             return ""
         response = outside._get(f"{parts.scheme}://{parts.netloc}/wp-json/wp/v2/{'pages' if kind == 'page' else 'posts'}",
                                 {"slug": slug, "_fields": "content"})

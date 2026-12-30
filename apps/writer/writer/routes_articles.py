@@ -89,6 +89,8 @@ class ArticleFromOutline(Camel):
     reference_urls: list[str] = Field(default_factory=list, max_length=5)
     facts: str = Field(default="", max_length=4000)
     notes: str = Field(default="", max_length=2000)
+    target_site_id: str | None = Field(default=None, max_length=120)
+    target_site_url: str | None = Field(default=None, max_length=300)
     style: WritingStyle = Field(default_factory=WritingStyle)
     write_now: bool = True
     write_mode: Literal["sections", "single_pass"] = "sections"
@@ -203,6 +205,7 @@ class IdeaLinkRequest(Camel):
     focus_keyword: str = Field(min_length=1, max_length=500)
     secondary_keywords: list[str] = Field(default_factory=list, max_length=50)
     source_url: str | None = None
+    target_site_url: str | None = Field(default=None, max_length=300)
 
 
 @router.post("/presence")
@@ -214,7 +217,12 @@ def report_presence(request: Request, body: Visit, user: str = User) -> dict:
 
 @router.post("/idea-links")
 def idea_links(request: Request, body: IdeaLinkRequest, user: str = User) -> list[dict]:
-    return _outlines(request).idea_links(" ".join(body.focus_keyword.split()), _lines(body.secondary_keywords), body.source_url)
+    return _outlines(request).idea_links(
+        " ".join(body.focus_keyword.split()),
+        _lines(body.secondary_keywords),
+        body.source_url,
+        site_url=(body.target_site_url or "").strip().rstrip("/") or None,
+    )
 
 
 def _create(request: Request, body: ArticleCreate, user: str) -> int:
@@ -225,10 +233,16 @@ def _create(request: Request, body: ArticleCreate, user: str) -> int:
     if body.page_type == "rewrite":
         try: SourceReader(request.app.state.settings)._check(body.source_url or "")
         except SourceReadError as e: raise ApiError(422, "BAD_REQUEST", str(e)) from None
+    target_site_id = (body.target_site_id or "").strip() or None
+    target_site_url = (body.target_site_url or "").strip().rstrip("/") or None
     links = []
     if body.style.add_links and body.idea_link_urls != []:
-        links = _outlines(request).idea_links(focus, _lines(body.secondary_keywords),
-                                              body.source_url if body.page_type == "rewrite" else None)
+        links = _outlines(request).idea_links(
+            focus,
+            _lines(body.secondary_keywords),
+            body.source_url if body.page_type == "rewrite" else None,
+            site_url=target_site_url,
+        )
         if body.idea_link_urls is not None:
             links = [link for link in links if link["url"] in body.idea_link_urls]
             if len(links) != len(set(body.idea_link_urls)):
@@ -240,6 +254,7 @@ def _create(request: Request, body: ArticleCreate, user: str) -> int:
         "intent_layout": body.intent_layout, "page_type": body.page_type, "research_mode": body.research_mode, "campaign_only": body.campaign_only, "notes": body.notes.strip(),
         "facts": body.facts.strip(), "competitor_run_id": body.competitor_run_id,
         "source_url": body.source_url if body.page_type == "rewrite" else None,
+        "target_site_id": target_site_id, "target_site_url": target_site_url,
         "style": dump(body.style),
     }, user)
 
@@ -262,8 +277,9 @@ def _write_in_background(
     ai_model: AiModelSelection | None = None,
 ) -> int:
     s = request.app.state
+    effective_site_url = (form.target_site_url or "").strip().rstrip("/") or s.settings.site_url
     drafts = EditService(s.store, s.be, s.llm, s.settings.writer_concurrency, s.settings.knowledge_dir,
-                         cluster=s.settings.writer_cluster, refine=s.settings.writer_refine, external_links=s.settings.external_links, site_url=s.settings.site_url)
+                         cluster=s.settings.writer_cluster, refine=s.settings.writer_refine, external_links=s.settings.external_links, site_url=effective_site_url)
     article_id = _create(request, form, user)
     events = write_whole(
         _outlines(request).generate(article_id, user),
@@ -378,10 +394,12 @@ def create_from_outline(request: Request, body: ArticleFromOutline, user: str = 
         notes_parts.append(f"Ghi chú SEO đi kèm từ Brief (KHÔNG biến thành tiêu đề H2 trong bài):\n{parsed['briefNotes']}")
     merged_notes = "\n\n".join(p for p in notes_parts if p)
 
+    target_site_id = (body.target_site_id or "").strip() or None
+    target_site_url = (body.target_site_url or "").strip().rstrip("/") or None
     links = []
     if body.style.add_links:
         try:
-            links = _outlines(request).idea_links(focus, secondary, None)
+            links = _outlines(request).idea_links(focus, secondary, None, site_url=target_site_url)
         except BeError:
             links = []
 
@@ -403,13 +421,15 @@ def create_from_outline(request: Request, body: ArticleFromOutline, user: str = 
         "custom_research": combined_research,
         "competitor_run_id": None,
         "source_url": None,
+        "target_site_id": target_site_id,
+        "target_site_url": target_site_url,
         "style": dump(body.style),
     }, user)
 
     drafts = EditService(
         s.store, s.be, s.llm, s.settings.writer_concurrency, s.settings.knowledge_dir,
         cluster=s.settings.writer_cluster, refine=s.settings.writer_refine,
-        external_links=s.settings.external_links, site_url=s.settings.site_url,
+        external_links=s.settings.external_links, site_url=target_site_url or s.settings.site_url,
     )
     model_id = body.model.strip() if body.model else None
     provider_id = body.provider.strip() if body.provider else None
@@ -644,7 +664,7 @@ def duplicate(request: Request, article_id: int, user: str = User) -> ArticleDet
     store = request.app.state.store
     a = views.require_article(store, article_id)
     keys = ("idea_links", "focus_keyword", "secondary", "questions", "group_id", "intent", "intents", "intent_layout", "page_type", "research_mode", "notes", "style", "source_url", "source_json",
-            "facts", "competitor_run_id", "product_ids")
+            "facts", "competitor_run_id", "product_ids", "target_site_id", "target_site_url")
     copy = store.create_article({k: a[k] for k in keys}, user)
     outline = views.version_of(store, a["outline_version_id"])
     if outline:

@@ -88,6 +88,28 @@ def find_images(llm: Llm, be: BeClient, draft: dict, images: list[ImageIdea], wa
     asked = {item.index: item for item in queries.items if item.index in wanted}
 
     site, free, web, unavailable = _search(be, list(asked.values()))
+    fallback = [
+        ImageQuery(index=index, site="", free=[item.free[1]])
+        for index, item in asked.items()
+        if len(item.free) > 1
+        and len(
+            {
+                candidate.key
+                for candidate in [
+                    *site.get(item.site.strip(), []),
+                    *free.get(item.free[0].strip(), []),
+                ]
+            }
+        ) < MAX_PICKS
+    ]
+    if fallback:
+        _, fallback_free, fallback_web, fallback_unavailable = _search(be, fallback)
+        free.update(fallback_free)
+        web.update(fallback_web)
+        unavailable = list(
+            {problem.source: problem for problem in [*unavailable, *fallback_unavailable]}.values()
+        )
+
     listed: dict[int, list[ImageCandidate]] = {}
     for index, item in asked.items():
         # The website's own pictures first, then the two library searches in turn.
@@ -181,7 +203,7 @@ def _search(be: BeClient, asked: list[ImageQuery]) -> tuple[dict, dict, dict, li
                                license=i["license"], source_url=i["sourceUrl"]) for i in answer["items"]]
 
     site_qs = list({item.site.strip() for item in asked if len(item.site.strip()) > 1})
-    free_qs = list({q.strip() for item in asked for q in item.free if len(q.strip()) > 1})
+    free_qs = list({q.strip() for item in asked for q in item.free[:1] if len(q.strip()) > 1})
     web_qs = list({q for item in asked for q in _web_queries(item)})
     with ThreadPoolExecutor(6) as pool:
         searches = [(qs, pool.map(ask, qs)) for ask, qs in ((site, site_qs), (library, free_qs), (everywhere, web_qs))]

@@ -107,6 +107,7 @@ def topic_overlap(text: str, title: str) -> int:
 # Câu dẫn chỉ nói "liên quan": trang đích thường cùng chủ đề chứ không nói đúng phần đang đọc.
 _READING = ("Bạn có thể đọc thêm bài {}.", "Phần này có ở bài {}.")
 _PRODUCT = "Bạn có thể xem quy cách {} tại Hupuna."
+_PRODUCT_NEUTRAL = "Bạn có thể xem chi tiết quy cách {} để đối chiếu thêm."
 
 
 def append_sentence(text: str, sentence: str) -> str | None:
@@ -119,15 +120,16 @@ def append_sentence(text: str, sentence: str) -> str | None:
     return None
 
 
-def add_reading_line(text: str, title: str, turn: int = 0, product: bool = False) -> str | None:
+def add_reading_line(text: str, title: str, turn: int = 0, product: bool = False, satellite: bool = False) -> str | None:
     """Thêm câu dẫn tới một trang; None khi tên trang quá ngắn hoặc mục không có đoạn văn hợp."""
     name = page_name(title)
     if len(name.split()) < 3:
         return None
-    return append_sentence(text, (_PRODUCT if product else _READING[turn % len(_READING)]).format(name))
+    template = (_PRODUCT_NEUTRAL if satellite else _PRODUCT) if product else _READING[turn % len(_READING)]
+    return append_sentence(text, template.format(name))
 
 
-def fill_internal_links(content: dict, targets: Sequence[dict], focus: str) -> dict:
+def fill_internal_links(content: dict, targets: Sequence[dict], focus: str, *, satellite: bool = False) -> dict:
     """Bài viết xong mà thiếu link nội bộ: gắn vào chữ đã có, không có chữ hợp thì thêm một câu dẫn."""
     links = list(content.get("links") or [])
     sections = [dict(section) for section in content["draft"]["sections"]]
@@ -145,7 +147,7 @@ def fill_internal_links(content: dict, targets: Sequence[dict], focus: str) -> d
             text = sections[index]["text"]
             if topic_overlap(f"{sections[index]['heading']} {text}", target.title) < 2:
                 continue
-            for candidate in (text, add_reading_line(text, target.title, count, target.kind == "product")):
+            for candidate in (text, add_reading_line(text, target.title, count, target.kind == "product", satellite=satellite)):
                 if candidate is None:
                     continue
                 picks = check_picks(deterministic_picks({index: candidate}, {index: [target]}), {index: candidate}, [target],

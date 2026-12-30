@@ -23,6 +23,7 @@ from writer.sse import event
 from writer.store import Store
 from writer.product_profile import priced_products, product_profile
 from writer.reading import ensure_conclusion, fill_faq, fill_ideas, fit_lengths, fix_formats, is_conclusion, reading_of, reading_packet
+from writer.site_brand import is_satellite_article, satellite_brand_block
 from writer.site_products import (
     bare_name, is_named_by, is_near_product, match_products, names_other_season, names_other_use,
     names_place, names_same_use, names_size, things_named,
@@ -177,16 +178,19 @@ class OutlineService:
             research = dict(article.get("research") or {})
             research["evidence"] = verified_evidence_records(evidence)
             context_article = article | {"research": research}
-        company = {} if article.get("research_mode") else self.be.company()
+        satellite = is_satellite_article(article, getattr(self._settings, "site_url", "https://hupuna.com"))
+        company = {} if (article.get("research_mode") or satellite) else self.be.company()
         brief, catalog, catalog_text, competitor_insights = build_brief(
             self.store, self.be, context_article, locked, self.knowledge_dir, company)
         if keywords is not None:
             brief["keywordSet"] = keywords
-        facts = "" if article.get("research_mode") else render_facts(article, company, priced_products(self.be, article))
+        facts = "" if article.get("research_mode") else render_facts(article, company, [] if satellite else priced_products(self.be, article))
         frozen_evidence = context_evidence(context_article, catalog, facts, evidence)
         # render_reference đã tự khử thẻ trong dữ liệu; bọc bằng tagged() sẽ làm hỏng thẻ <san_pham>.
         cached = [f"<tham_khao>\n{render_reference(catalog)}\n</tham_khao>", tagged("thong_tin_hupuna", facts)]
         cached += reading_packet(reading_of(self.be, article))
+        if (brand_rule := satellite_brand_block(article, getattr(self._settings, "site_url", "https://hupuna.com"))):
+            cached.append(brand_rule)
         if (custom_research := (article.get("custom_research") or "").strip()):
             cached.append(tagged(
                 "tai_lieu_nguoi_dung",
@@ -249,9 +253,10 @@ class OutlineService:
                     for target in article["idea_links"]
                 ]
                 parts.append(tagged("lien_ket_du_kien", json.dumps(rows, ensure_ascii=False)))
+                site_label = "website đích" if is_satellite_article(article, getattr(self._settings, "site_url", "https://hupuna.com")) else "website Hupuna"
                 parts.append(
                     "Lập dàn ý theo ý định tìm kiếm và các trang đích đã chọn trong <lien_ket_du_kien>. "
-                    "Đây là các trang sản phẩm/bài viết đã có thật trên website Hupuna: KHÔNG tách H2 đào sâu trùng chủ đề "
+                    f"Đây là các trang sản phẩm/bài viết đã có thật trên {site_label}: KHÔNG tách H2 đào sâu trùng chủ đề "
                     "với các trang này (tránh ăn thịt từ khóa nội bộ); chỉ nhắc ngắn vừa đủ để dẫn sang rồi ghi targetId "
                     "vào linkTargetIds của mục phù hợp. noiDung là điều trang đó đang viết, chỉ dẫn sang khi mục nói đúng ý ấy. "
                     "Có trang kind \"product\" hợp thì gắn ít nhất một trang vào mục nói về lúc người đọc cần chọn hoặc dùng món đó."

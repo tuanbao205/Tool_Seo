@@ -20,6 +20,7 @@ from writer.outline_service import OutlineService, blocking, current_outline
 from writer.outside import external_targets, is_allowed
 from writer.parts import INTRO
 from writer.reading import cited_sources, is_conclusion, list_html, reading_of
+from writer.site_brand import is_satellite_article
 from writer.targeting import apply_skip_targets
 from writer.voice_cleanup import strip_invisible
 
@@ -54,23 +55,24 @@ def _lowercase_phrase(focus: str) -> str:
     return first[:1].lower() + first[1:] + (f" {' '.join(words[1:])}" if len(words) > 1 else "")
 
 
-def _contact_cta_text(focus_keyword: str) -> str:
-    """Câu mời liên hệ linh hoạt theo đúng loại từ khóa (hộp/túi sản xuất, vật tư đóng gói, hay bài kiến thức/tiêu chuẩn)."""
+def _contact_cta_text(focus_keyword: str, *, satellite: bool = False) -> str:
+    """Câu mời liên hệ linh hoạt theo đúng loại từ khóa; web vệ tinh viết trung tính, không nhắc Hupuna."""
     focus = _lowercase_phrase(" ".join(focus_keyword.split()).strip())
+    contact_phrase = "hãy để lại thông tin liên hệ bên dưới" if satellite else "hãy liên hệ với Hupuna"
     if focus and not _NON_PRODUCT_TOPIC.search(focus):
         if _PACKAGING_SUPPLY.search(focus):
             return (
                 f"Quý khách có nhu cầu đặt mua {focus} số lượng lớn hoặc theo quy cách riêng "
-                "hãy liên hệ với Hupuna để được tư vấn chất liệu, kích thước và nhận báo giá chi tiết."
+                f"{contact_phrase} để được tư vấn chất liệu, kích thước và nhận báo giá chi tiết."
             )
         if _PRINTABLE_PACKAGING.search(focus):
             return (
                 f"Quý khách có nhu cầu đặt sản xuất và in {focus} theo yêu cầu "
-                "hãy liên hệ với Hupuna để được tư vấn quy cách, chất liệu, thiết kế và nhận báo giá chi tiết."
+                f"{contact_phrase} để được tư vấn quy cách, chất liệu, thiết kế và nhận báo giá chi tiết."
             )
     return (
         "Quý khách đang cần tư vấn lựa chọn giải pháp bao bì, đặt sản xuất thùng hộp hoặc in ấn theo yêu cầu "
-        "hãy liên hệ với Hupuna để được hỗ trợ quy cách, chất liệu và nhận báo giá chi tiết."
+        f"{contact_phrase} để được hỗ trợ quy cách, chất liệu và nhận báo giá chi tiết."
     )
 
 
@@ -130,6 +132,8 @@ def to_html(
     links: list[dict] | None = None,
     images: list[dict] | None = None,
     contact_cta: str | None = None,
+    *,
+    satellite: bool = False,
 ) -> tuple[str, str]:
     """Article body (the title goes into its own field) and the FAQ block.
 
@@ -180,7 +184,11 @@ def to_html(
             parts_html.extend(bottom_figs[i])
         blocks.append("\n".join(parts_html))
     if not any(CONTACT_FORM_SHORTCODE in block for block in blocks):
-        cta_text = contact_cta.strip() if contact_cta is not None else _contact_cta_text(str(draft.get("focusKeyword") or ""))
+        cta_text = (
+            contact_cta.strip()
+            if contact_cta is not None
+            else _contact_cta_text(str(draft.get("focusKeyword") or ""), satellite=satellite)
+        )
         if cta_text and CONTACT_FORM_SHORTCODE in cta_text:
             blocks.append(f"<p>{escape(cta_text)}</p>")
         elif cta_text:
@@ -336,14 +344,21 @@ class ExportService(EditService):
         if any(link.get("kind") == "external" and not is_allowed(link["url"], allowed_external, article) for link in links):
             raise ApiError(409, "LINK_TARGET_STALE", "Link ngoài không còn được phép. Hãy gỡ link rồi duyệt lại.")
         selected_images = [image for image in article["images"] if image.get("selected", True) and not image.get("pending")]
-        html, faq_html = to_html(draft, content["faq"], links, images=selected_images, contact_cta=content.get("contactCta"))
-        closing = self.closing(article_id).model_dump()
+        html, faq_html = to_html(
+            draft,
+            content["faq"],
+            links,
+            images=selected_images,
+            contact_cta=content.get("contactCta"),
+            satellite=is_satellite_article(article),
+        )
         h1 = (draft.get("h1") or "").strip() or draft["title"]
         return ExportPackage.model_validate({
             "title": draft["title"], "h1": h1, "meta": draft["meta"], "slug": draft["slug"],
             "focusKeyword": draft["focusKeyword"], "secondaryKeywords": article["secondary"],
             "html": html, "faq": content["faq"], "faqHtml": faq_html, "faqSchema": faq_schema(content["faq"]),
-            "sourcesHtml": list_html("Nguồn tham khảo", closing["sources"], outside=True),
+            # Reference sources are shown in the editor for fact-checking only, never appended to exported article HTML.
+            "sourcesHtml": "",
             "images": selected_images,
             "inbound": self.inbound(article, draft["slug"]), "cluster": self.cluster_articles(article),
         })

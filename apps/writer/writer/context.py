@@ -2,6 +2,7 @@
 
 from collections.abc import Sequence
 
+from writer.site_brand import is_satellite_article
 from writer.site_products import render_products_section
 from writer.store import Store
 from writer.style import style_lines, style_of
@@ -31,11 +32,15 @@ def render_reference(catalog: list[dict]) -> str:
 
 
 def render_facts(article: dict, company: dict, products: list[dict] = ()) -> str:
-    """Dữ kiện mức 3 (đặc tả §4): facts người dùng nhập cho bài, cộng thông tin công ty."""
+    """Dữ kiện mức 3 (đặc tả §4): facts người dùng nhập cho bài, cộng thông tin công ty (chỉ bơm cho web chính Hupuna)."""
+    satellite = is_satellite_article(article)
     lines = []
     facts = (article.get("facts") or "").strip()
     if facts:
-        lines.append(f"Thông tin của Hupuna cho bài này:\n{facts}")
+        label = "Thông tin riêng cho bài này" if satellite else "Thông tin của Hupuna cho bài này"
+        lines.append(f"{label}:\n{facts}")
+    if satellite:
+        return "\n\n".join(lines)
     if company.get("brand"):
         company_lines = [f"Thương hiệu: {company['brand']}"]
         if company.get("contact"):

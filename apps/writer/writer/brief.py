@@ -13,6 +13,7 @@ from pydantic.alias_generators import to_camel
 
 from writer.be_client import BeError
 from writer.context import intents_of, render_facts, used_keywords
+from writer.site_brand import is_satellite_article
 from writer.keywords import build_keyword_set, deaccent, product_name
 from writer.knowledge import MAX_CHARS, load_knowledge
 from writer.product_notes import DOC_NAME as NOTES_NAME, confirmed_sells, notes_for, notes_text
@@ -128,19 +129,21 @@ def reference(be, article: dict, knowledge_dir: str, store=None) -> tuple[list[d
     # Không vào `text`: tóm tắt bài cũ giúp hiểu từ khóa, không phải căn cứ cho số liệu hay cam kết.
     if sense := sense_doc(be, article["focus_keyword"]):
         docs.insert(0, sense)
-    try:
-        if status := status_text(be.products(), article["focus_keyword"], confirmed_sells(notes, article["focus_keyword"])):
-            docs.insert(0, {"name": STATUS_NAME, "text": status})
-    except BeError:
-        pass
+    satellite = is_satellite_article(article)
+    if not satellite:
+        try:
+            if status := status_text(be.products(), article["focus_keyword"], confirmed_sells(notes, article["focus_keyword"])):
+                docs.insert(0, {"name": STATUS_NAME, "text": status})
+        except BeError:
+            pass
     # Không vào `text`: phiếu nói cần nêu thông số nào, không phải số liệu của sản phẩm.
     if found := sheets_for(store, article["focus_keyword"]):
         docs.insert(0, {"name": SHEET_DOC, "text": sheets_text(found)})
-    if confirmed:
+    if confirmed and not satellite:
         docs.insert(0, confirmed)
-    facts = render_facts(article, be.company(), priced_products(be, article))
+    facts = render_facts(article, {} if satellite else be.company(), [] if satellite else priced_products(be, article))
     # Bộ luật chỉ cho nêu giá và cam kết có trong dữ kiện, nên điều người dùng xác nhận cũng phải nằm ở đó.
-    return docs, text, "\n\n".join(filter(None, [facts, confirmed["text"] if confirmed else ""]))
+    return docs, text, "\n\n".join(filter(None, [facts, confirmed["text"] if (confirmed and not satellite) else ""]))
 
 
 def _required_ideas(handoff: CompetitorOutlineHandoff | None) -> list[dict]:

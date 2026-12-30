@@ -35,6 +35,7 @@ from writer.outline_service import current_outline, dump
 from writer.outside import add_outside_link, external_targets
 from writer.parts import INTRO, Part, assemble, clean_text, ends_midway, heading_of, make_part, other_headings, page_titles, parts_of, spelled_figures
 from writer.prompts import load_prompt, writing_rule_packet
+from writer.site_brand import is_satellite_article, satellite_brand_block
 from writer.site_pages import SitePages
 from writer.sse import event
 from writer.store import Store
@@ -413,6 +414,8 @@ class DraftService:
                 else "CHỈ DẪN VIẾT RIÊNG CỦA NGƯỜI BIÊN TẬP (ưu tiên áp dụng về giọng văn, góc tiếp cận và cấu trúc khi kết hợp với chuẩn Hupuna):\n"
             )
             extra_blocks.append(tagged("yeu_cau_prompt_rieng", prefix + custom_prompt))
+        if (brand_rule := satellite_brand_block(article)):
+            extra_blocks.append(brand_rule)
         return [
             f"<tham_khao>\n{render_reference(catalog)}\n</tham_khao>",
             f"<thong_tin_hupuna>\n{safe(facts)}\n</thong_tin_hupuna>",
@@ -782,11 +785,12 @@ class DraftService:
         added = 0
         products = {t["title"] for s in doc["outline"]["sections"] for t in s.get("linkTargets") or [] if t["kind"] == "product"}
         pages = [(index, title) for index, titles in self._pages_to_name(doc, parts, 1).items() for title in titles]
+        satellite = is_satellite_article(article)
         for index, title in pages:
             if not self._pages_to_name(doc, parts, 1):
                 break
             text = next(p.text for p in parts if p.index == index)
-            named = add_reading_line(text, title, added, title in products)
+            named = add_reading_line(text, title, added, title in products, satellite=satellite)
             if named is None:
                 continue
             candidate = [replace(p, text=named) if p.index == index else p for p in parts]

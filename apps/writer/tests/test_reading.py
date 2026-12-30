@@ -137,7 +137,7 @@ def test_reading_reaches_the_outline_the_draft_and_the_export(client, llm, be):
     assert "relatedHtml" not in pack
     assert pack["inbound"] == [{"title": "Mã FEFCO cho thùng carton", "url": "https://hupuna.com/ma-fefco/", "anchor": "mã fefco"}]
     assert be.article_calls[-1]["readingText"].count("Mã 0201 có 4 nắp") >= 1
-    assert 'FEFCO &lt;Code&gt;' in pack["sourcesHtml"] and 'rel="nofollow noopener"' in pack["sourcesHtml"]
+    assert pack["sourcesHtml"] == ""
 
 
 def test_an_old_run_without_a_reading_changes_nothing(client, be):

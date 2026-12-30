@@ -15,7 +15,7 @@ export function ArticleClosingBlocks({ data }: { data: ArticleClosing | null }) 
           </li>
         ))}
       </ul>
-      <p className="text-xs text-muted">Tool tự thêm phần này vào cuối bài khi copy hoặc tải file.</p>
+      <p className="text-xs text-muted">Chỉ dùng để đối chiếu và tham khảo nội bộ, không tự chèn vào nội dung bài khi xuất hoặc đẩy WordPress.</p>
     </section>
   );
 }

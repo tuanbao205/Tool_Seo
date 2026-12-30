@@ -657,8 +657,16 @@ class EditService(DraftService):
         index = body.section_index
         if index == -2:
             from writer.export_service import _contact_cta_text
+            from writer.site_brand import is_satellite_article
             saved_cta = version["content"].get("contactCta")
-            text = saved_cta if saved_cta is not None else _contact_cta_text(str(version["content"]["draft"].get("focusKeyword") or ""))
+            text = (
+                saved_cta
+                if saved_cta is not None
+                else _contact_cta_text(
+                    str(version["content"]["draft"].get("focusKeyword") or ""),
+                    satellite=is_satellite_article(article),
+                )
+            )
         elif -1 <= index < len(parts) - 1:
             text = parts[index + 1].text
         else:

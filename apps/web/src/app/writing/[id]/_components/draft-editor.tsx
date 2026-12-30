@@ -32,6 +32,7 @@ import { Counter, LIMITS } from "./counter";
 import { DraftChat } from "./draft-chat";
 import { DraftSection, type Highlight } from "./draft-section";
 import { GooglePreview } from "./google-preview";
+import { siteHostOf } from "@/lib/wp-sites";
 import { Ideas } from "./ideas";
 import { ArticleClosingBlocks } from "./article-closing";
 import { LinkPanel } from "./link-panel";
@@ -76,22 +77,30 @@ const NON_PRODUCT_TOPIC_RE = /^(?:mã|tiêu chuẩn|quy chuẩn|cách|hướng d
 const PRINTABLE_PACKAGING_RE = /^(?:hộp|thùng|túi giấy|túi|khay|bao bì)\b/i;
 const PACKAGING_SUPPLY_RE = /^(?:băng keo|băng dính|màng|xốp|giấy|cuộn|túi khí|thanh nẹp|dây đai|hạt chống ẩm|tấm carton|bìa carton)\b/i;
 
-function defaultContactCta(focusKeyword: string): string {
+function isSatelliteTargetUrl(targetSiteUrl: string | null | undefined): boolean {
+  const host = siteHostOf(targetSiteUrl);
+  return Boolean(host && host !== "hupuna.com");
+}
+
+function defaultContactCta(focusKeyword: string, targetSiteUrl?: string | null): string {
   const words = focusKeyword.trim().split(/\s+/).filter(Boolean);
   const focus = words.length
     ? words[0].length >= 2 && words[0] === words[0].toUpperCase()
       ? words.join(" ")
       : `${words[0][0].toLowerCase()}${words[0].slice(1)}${words.length > 1 ? ` ${words.slice(1).join(" ")}` : ""}`
     : "";
+  const contactPhrase = isSatelliteTargetUrl(targetSiteUrl)
+    ? "hãy để lại thông tin liên hệ bên dưới"
+    : "hãy liên hệ với Hupuna";
   if (focus && !NON_PRODUCT_TOPIC_RE.test(focus)) {
     if (PACKAGING_SUPPLY_RE.test(focus)) {
-      return `Quý khách có nhu cầu đặt mua ${focus} số lượng lớn hoặc theo quy cách riêng hãy liên hệ với Hupuna để được tư vấn chất liệu, kích thước và nhận báo giá chi tiết.`;
+      return `Quý khách có nhu cầu đặt mua ${focus} số lượng lớn hoặc theo quy cách riêng ${contactPhrase} để được tư vấn chất liệu, kích thước và nhận báo giá chi tiết.`;
     }
     if (PRINTABLE_PACKAGING_RE.test(focus)) {
-      return `Quý khách có nhu cầu đặt sản xuất và in ${focus} theo yêu cầu hãy liên hệ với Hupuna để được tư vấn quy cách, chất liệu, thiết kế và nhận báo giá chi tiết.`;
+      return `Quý khách có nhu cầu đặt sản xuất và in ${focus} theo yêu cầu ${contactPhrase} để được tư vấn quy cách, chất liệu, thiết kế và nhận báo giá chi tiết.`;
     }
   }
-  return "Quý khách đang cần tư vấn lựa chọn giải pháp bao bì, đặt sản xuất thùng hộp hoặc in ấn theo yêu cầu hãy liên hệ với Hupuna để được hỗ trợ quy cách, chất liệu và nhận báo giá chi tiết.";
+  return `Quý khách đang cần tư vấn lựa chọn giải pháp bao bì, đặt sản xuất thùng hộp hoặc in ấn theo yêu cầu ${contactPhrase} để được hỗ trợ quy cách, chất liệu và nhận báo giá chi tiết.`;
 }
 
 function withText(doc: DraftDoc, index: number, text: string, claims?: Claims): DraftDoc {
@@ -246,7 +255,7 @@ export const DraftEditor = memo(function DraftEditor({ detail, comparison, autoS
   function textAt(index: number) {
     const current = docRef.current;
     if (!current) return "";
-    if (index === CONTACT_CTA) return current.contactCta ?? defaultContactCta(current.draft.focusKeyword);
+    if (index === CONTACT_CTA) return current.contactCta ?? defaultContactCta(current.draft.focusKeyword, detail.targetSiteUrl);
     return index === INTRO ? current.draft.intro : (current.draft.sections[index]?.text ?? "");
   }
 
@@ -1202,7 +1211,7 @@ export const DraftEditor = memo(function DraftEditor({ detail, comparison, autoS
               <DraftSection
                 title="Lời kêu gọi liên hệ"
                 badge="CTA"
-                text={(doc.contactCta ?? defaultContactCta(doc.draft.focusKeyword)).replace(/\r\n?/g, "\n")}
+                text={(doc.contactCta ?? defaultContactCta(doc.draft.focusKeyword, detail.targetSiteUrl)).replace(/\r\n?/g, "\n")}
                 incomplete={false}
                 busy={stream.busy || !doc}
                 preview={proposal?.index === CONTACT_CTA ? {

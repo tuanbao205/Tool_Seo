@@ -18,6 +18,7 @@ from writer.outline_service import dump
 from writer.outside import add_outside_link, external_targets
 from writer.parts import INTRO, Part, assemble, clean_text
 from writer.prompts import Prompt, prompt_version
+from writer.site_brand import is_satellite_article, satellite_brand_block
 from writer.source_reader import MAX_BYTES, _Parser, _unsafe_host
 from writer.sse import event
 
@@ -485,15 +486,25 @@ def write_single_pass(service, article_id: int, user: str) -> Iterator[bytes]:
             outline_lines.append(f"### {q}")
 
     strict = (article.get("custom_prompt_mode") or "blend") == "strict"
+    satellite = is_satellite_article(article)
+    role_line = (
+        "Bạn là chuyên gia viết bài SEO tiếng Việt về ngành bao bì đóng gói. "
+        if satellite
+        else "Bạn là chuyên gia viết bài SEO tiếng Việt cho Hupuna (công ty bao bì). "
+    )
     system_prompt = (
-        "Bạn là chuyên gia viết bài SEO tiếng Việt cho Hupuna (công ty bao bì). "
-        "Hãy viết trọn vẹn 1 bài viết mạch lạc, tự nhiên, bám sát chính xác dàn ý Markdown được cung cấp "
+        role_line
+        + "Hãy viết trọn vẹn 1 bài viết mạch lạc, tự nhiên, bám sát chính xác dàn ý Markdown được cung cấp "
         "(giữ nguyên đúng từng tiêu đề ## và ### theo đúng thứ tự, không tự bỏ mục hay đổi tên mục). "
         "Mở bài ngay đầu (không viết lại H1), sau đó lần lượt từng ## và ###, cuối cùng trả lời ## Câu hỏi thường gặp (nếu dàn ý có). "
         "Không bịa giá bán hay chính sách chưa có trong tài liệu; không dùng emoji, không chèn URL thô."
     )
     if not strict:
-        system_prompt += " Xưng 'Hupuna', gọi người đọc là 'bạn'; đoạn ngắn 2–4 câu, câu rõ nghĩa, số liệu viết bằng chữ số."
+        system_prompt += (
+            " Viết trung tính khách quan, gọi người đọc là 'bạn' (tuyệt đối không nhắc Hupuna, không xưng 'chúng tôi' hay 'quý khách'); đoạn ngắn 2–4 câu, câu rõ nghĩa, số liệu viết bằng chữ số."
+            if satellite
+            else " Xưng 'Hupuna', gọi người đọc là 'bạn'; đoạn ngắn 2–4 câu, câu rõ nghĩa, số liệu viết bằng chữ số."
+        )
 
     question = "\n\n".join([
         tagged("dan_y_bat_buoc", "\n".join(outline_lines)),
@@ -515,7 +526,12 @@ def write_single_pass(service, article_id: int, user: str) -> Iterator[bytes]:
     if (article.get("style") or {}).get("addLinks", True):
         idea_links = article.get("idea_links") or []
         if idea_links:
-            draft_doc = fill_internal_links(draft_doc, [t for t in idea_links if t.get("kind") != "external"], article["focus_keyword"])
+            draft_doc = fill_internal_links(
+                draft_doc,
+                [t for t in idea_links if t.get("kind") != "external"],
+                article["focus_keyword"],
+                satellite=satellite,
+            )
         if service.external_links:
             draft_doc = add_outside_link(draft_doc, article, external_targets(service.external_links)) or draft_doc
 
@@ -600,6 +616,7 @@ def write_direct_from_prompt(service, article_id: int, user: str) -> Iterator[by
 
     yield event("status", {"message": "AI đang viết bài trực tiếp theo Prompt bạn đã chuẩn bị…"})
 
+    satellite = is_satellite_article(article)
     catalog, _, facts = reference(service.be, article, service.knowledge_dir, service.store)
     cached: list[str] = [
         f"<tham_khao>\n{render_reference(catalog)}\n</tham_khao>",
@@ -607,10 +624,17 @@ def write_direct_from_prompt(service, article_id: int, user: str) -> Iterator[by
     ]
     if custom_research:
         cached.append(tagged("tai_lieu_nguoi_dung", custom_research))
+    if (brand_rule := satellite_brand_block(article)):
+        cached.append(brand_rule)
 
+    role_line = (
+        "Bạn là chuyên gia viết bài SEO tiếng Việt về ngành bao bì đóng gói. "
+        if satellite
+        else "Bạn là chuyên gia viết bài SEO tiếng Việt cho Hupuna (công ty bao bì). "
+    )
     system_prompt = (
-        "Bạn là chuyên gia viết bài SEO tiếng Việt cho Hupuna (công ty bao bì). "
-        "NHIỆM VỤ BẮT BUỘC: Viết MỘT BÀI VIẾT HOÀN CHỈNH ĐỂ ĐĂNG LÊN WEBSITE cho khách hàng đọc — "
+        role_line
+        + "NHIỆM VỤ BẮT BUỘC: Viết MỘT BÀI VIẾT HOÀN CHỈNH ĐỂ ĐĂNG LÊN WEBSITE cho khách hàng đọc — "
         "tuyệt đối KHÔNG trả về bản outline, dàn ý gạch đầu dòng hay tài liệu brief SEO. "
         "Ngay cả khi nội dung trong <prompt_nguoi_dung> có câu dạng 'Hãy xây dựng outline...' hay 'Lập dàn ý...', "
         "hãy coi đó là yêu cầu định hướng cấu trúc và VIẾT TRỌN VẸN THÀNH BÀI VIẾT HOÀN CHỈNH theo đúng cấu trúc đó.\n"
@@ -622,7 +646,11 @@ def write_direct_from_prompt(service, article_id: int, user: str) -> Iterator[by
         "- Không thêm lời giải thích, lời chào hay ghi chú ngoài bài viết. Không bịa giá bán hay chính sách chưa có trong dữ liệu cung cấp."
     )
     if not strict:
-        system_prompt += " Giữ tiếng Việt tự nhiên, xưng 'Hupuna', gọi người đọc là 'bạn', đoạn ngắn 2–4 câu dễ đọc."
+        system_prompt += (
+            " Giữ tiếng Việt tự nhiên, trung tính khách quan, gọi người đọc là 'bạn' (tuyệt đối không nhắc Hupuna, không xưng 'chúng tôi' hay 'quý khách'), đoạn ngắn 2–4 câu dễ đọc."
+            if satellite
+            else " Giữ tiếng Việt tự nhiên, xưng 'Hupuna', gọi người đọc là 'bạn', đoạn ngắn 2–4 câu dễ đọc."
+        )
 
     question = "\n\n".join([
         tagged("prompt_nguoi_dung", user_prompt),
@@ -690,7 +718,12 @@ def write_direct_from_prompt(service, article_id: int, user: str) -> Iterator[by
     if (article.get("style") or {}).get("addLinks", True):
         idea_links = article.get("idea_links") or []
         if idea_links:
-            draft_doc = fill_internal_links(draft_doc, [t for t in idea_links if t.get("kind") != "external"], focus)
+            draft_doc = fill_internal_links(
+                draft_doc,
+                [t for t in idea_links if t.get("kind") != "external"],
+                focus,
+                satellite=satellite,
+            )
         if service.external_links:
             draft_doc = add_outside_link(draft_doc, article, external_targets(service.external_links)) or draft_doc
 

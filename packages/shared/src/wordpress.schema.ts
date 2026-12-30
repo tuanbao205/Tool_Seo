@@ -29,6 +29,8 @@ export const WpSiteSchema = z.object({
   hasSharedCred: z.boolean().default(false),
   sharedUser: z.string().nullable().default(null),
   publishedCount: z.number().int().min(0).default(0),
+  linkCount: z.number().int().min(0).default(0),
+  linksSyncedAt: z.string().nullable().default(null),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
@@ -248,6 +250,27 @@ export type WpSiteCredential = z.infer<typeof WpSiteCredentialSchema>;
 export const SaveWpSiteCredentialsSchema = z.object({
   items: z.array(WpSiteCredentialSchema).min(1).max(50),
 });
+
+export const SyncSiteLinksResultSchema = z.object({
+  siteId: z.string(),
+  siteName: z.string(),
+  siteUrl: z.string(),
+  posts: z.number().int().min(0),
+  pages: z.number().int().min(0),
+  products: z.number().int().min(0),
+  total: z.number().int().min(0),
+  syncedAt: z.string(),
+  usedMainCatalog: z.boolean().default(false),
+});
+export type SyncSiteLinksResult = z.infer<typeof SyncSiteLinksResultSchema>;
+
+export const SyncAllSiteLinksResultSchema = z.object({
+  synced: z.number().int().min(0),
+  failed: z.number().int().min(0),
+  results: z.array(SyncSiteLinksResultSchema),
+  errors: z.array(z.object({ siteId: z.string(), siteName: z.string(), message: z.string() })),
+});
+export type SyncAllSiteLinksResult = z.infer<typeof SyncAllSiteLinksResultSchema>;
 export type SaveWpSiteCredentials = z.infer<typeof SaveWpSiteCredentialsSchema>;
 
 export const WpSiteCredentialsResponseSchema = z.object({

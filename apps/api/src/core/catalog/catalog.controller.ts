@@ -6,11 +6,13 @@ import { randomUUID } from 'node:crypto';
 import { parse } from '../common/parse';
 import { CATALOG_QUEUE, DEFAULT_JOB_OPTIONS } from '../jobs/queues';
 import { CatalogService } from './catalog.service';
+import { SiteLinksService } from './site-links.service';
 
 @Controller()
 export class CatalogController {
   constructor(
     private readonly catalog: CatalogService,
+    private readonly siteLinks: SiteLinksService,
     @InjectQueue(CATALOG_QUEUE) private readonly queue: Queue,
   ) {}
 
@@ -50,9 +52,21 @@ export class CatalogController {
   }
 
   @Get('catalog/link-targets')
-  linkTargets(@Query('q') q?: string | string[]) {
-    const terms = Array.isArray(q) ? q : q ? [q] : [];
-    return this.catalog.linkTargets(terms.filter((t) => typeof t === 'string'));
+  async linkTargets(
+    @Query('q') q?: string | string[],
+    @Query('siteUrl') siteUrl?: string,
+  ) {
+    const terms = (Array.isArray(q) ? q : q ? [q] : []).filter(
+      (t): t is string => typeof t === 'string',
+    );
+    if (typeof siteUrl === 'string' && siteUrl.trim()) {
+      const siteTargets = await this.siteLinks.linkTargetsForSite(
+        siteUrl,
+        terms,
+      );
+      if (siteTargets !== null) return siteTargets;
+    }
+    return this.catalog.linkTargets(terms);
   }
 
   @Get('settings/company')

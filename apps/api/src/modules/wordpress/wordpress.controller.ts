@@ -22,6 +22,7 @@ import {
 } from '@seo/shared';
 import type { ZodType } from 'zod';
 import { CurrentUser } from '../../core/auth/current-user.decorator';
+import { SiteLinksService } from '../../core/catalog/site-links.service';
 import { WordpressService } from './wordpress.service';
 
 function parseBody<T>(schema: ZodType<T>, raw: unknown): T {
@@ -38,7 +39,10 @@ function parseBody<T>(schema: ZodType<T>, raw: unknown): T {
 
 @Controller('wordpress')
 export class WordpressController {
-  constructor(private readonly service: WordpressService) {}
+  constructor(
+    private readonly service: WordpressService,
+    private readonly siteLinks: SiteLinksService,
+  ) {}
 
   @Get('sites')
   listSites() {
@@ -58,6 +62,16 @@ export class WordpressController {
   @Delete('sites/:id')
   removeSite(@Param('id') id: string) {
     return this.service.removeSite(id);
+  }
+
+  @Post('sites/sync-links')
+  syncAllSiteLinks() {
+    return this.siteLinks.syncAllSites();
+  }
+
+  @Post('sites/:id/sync-links')
+  syncSiteLinks(@Param('id') id: string) {
+    return this.siteLinks.syncSite(id);
   }
 
   @Get('credentials')

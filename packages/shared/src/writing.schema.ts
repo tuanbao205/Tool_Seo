@@ -57,6 +57,9 @@ export const ArticleCreateSchema = z.object({
   facts: z.string().max(2000).default(""),
   /** The competitor analysis run this article is based on. */
   competitorRunId: z.number().int().nullable().default(null),
+  /** Optional target website id/url (from wp_sites) so internal links come strictly from that website. */
+  targetSiteId: z.string().trim().max(120).nullable().optional(),
+  targetSiteUrl: z.string().trim().max(300).nullable().optional(),
   style: WritingStyleSchema.prefault({}),
 }).superRefine((value, ctx) => {
   if (value.pageType === "rewrite") {
@@ -220,6 +223,23 @@ export const LinkSuggestionSchema = z.object({
 });
 export type LinkSuggestion = z.infer<typeof LinkSuggestionSchema>;
 export const LinkSuggestionsSchema = z.object({ suggestions: z.array(LinkSuggestionSchema), note: z.string() });
+
+export const ArticleRelinkSiteBodySchema = z.object({
+  targetSiteId: z.string().trim().max(120).nullable().optional(),
+  targetSiteUrl: z.string().trim().max(300).nullable().optional(),
+});
+export type ArticleRelinkSiteBody = z.infer<typeof ArticleRelinkSiteBodySchema>;
+
+export const ArticleRelinkSiteResultSchema = z.object({
+  articleId: z.number().int().positive(),
+  targetSiteId: z.string().nullable(),
+  targetSiteUrl: z.string().nullable(),
+  removedCount: z.number().int().min(0),
+  addedCount: z.number().int().min(0),
+  totalLinks: z.number().int().min(0),
+  note: z.string().default(""),
+});
+export type ArticleRelinkSiteResult = z.infer<typeof ArticleRelinkSiteResultSchema>;
 
 export const SkipSchema = z.object({
   ruleId: z.string(),
@@ -402,6 +422,8 @@ const ArticleDetailObject = z.object({
   competitorRunId: z.number().int().nullable(),
   /** null = the tool picks the site products; a list = the user's own choice. */
   productIds: z.array(z.number().int()).nullable().default(null),
+  targetSiteId: z.string().nullable().optional().default(null),
+  targetSiteUrl: z.string().nullable().optional().default(null),
   style: WritingStyleSchema,
   status: ArticleStatusSchema,
   outline: OutlineDocSchema.nullable(),

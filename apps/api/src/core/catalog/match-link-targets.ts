@@ -38,6 +38,17 @@ function skip(url: string): boolean {
   );
 }
 
+const SPECIFIC_SIZE_RE = /\d\s*[x×]\s*\d|\b(?:size|co)\s*\d+\b/i;
+
+function hasSpecificSize(text: string): boolean {
+  const folded = text
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .replace(/đ/g, 'd');
+  return SPECIFIC_SIZE_RE.test(folded);
+}
+
 /** Pages and products that share words with the article, best match first: candidates the AI may link to. */
 export function matchLinkTargets(
   posts: {
@@ -53,9 +64,14 @@ export function matchLinkTargets(
 ): LinkTarget[] {
   const wanted = new Set(terms.flatMap(tokens));
   if (wanted.size === 0) return [];
+  const asksSpecificSize = terms.some(hasSpecificSize);
   const score = (title: string) =>
     new Set(tokens(title).filter((w) => wanted.has(w))).size;
-  type Scored = LinkTarget & { score: number; product: boolean };
+  type Scored = LinkTarget & {
+    score: number;
+    product: boolean;
+    specificSize: boolean;
+  };
   const all: Scored[] = [
     ...products.map((p): Scored => ({
       id: `product:${p.id}`,
@@ -67,6 +83,7 @@ export function matchLinkTargets(
         : {}),
       score: score(p.name),
       product: true,
+      specificSize: !asksSpecificSize && hasSpecificSize(p.name),
     })),
     ...posts.map((p, i): Scored => ({
       id: `post:${p.id ?? i}`,
@@ -76,11 +93,17 @@ export function matchLinkTargets(
       ...(p.summary?.trim() ? { summary: p.summary.trim().slice(0, 500) } : {}),
       score: score(p.title),
       product: false,
+      specificSize: !asksSpecificSize && hasSpecificSize(p.title),
     })),
   ];
   return all
     .filter((t) => t.score > 0 && !skip(t.url))
-    .sort((a, b) => b.score - a.score || Number(b.product) - Number(a.product))
+    .sort(
+      (a, b) =>
+        Number(a.specificSize) - Number(b.specificSize) ||
+        b.score - a.score ||
+        Number(b.product) - Number(a.product),
+    )
     .slice(0, limit)
     .map(({ id, title, url, kind, summary }) => ({
       id,

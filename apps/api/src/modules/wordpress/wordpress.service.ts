@@ -36,6 +36,7 @@ import {
 import { randomUUID } from 'node:crypto';
 import type { Collection, Db, Filter } from 'mongodb';
 import { ENV, type Env } from '../../core/config/env';
+import { SiteLinksService } from '../../core/catalog/site-links.service';
 import { MONGO } from '../../core/db/mongo.module';
 import { open, seal } from '../../core/llm/secret-box';
 
@@ -43,7 +44,12 @@ type WpSiteDoc = {
   _id: string;
   credUser?: string | null;
   credPasswordSealed?: string | null;
-} & Omit<WpSite, 'id' | 'publishedCount' | 'hasSharedCred' | 'sharedUser'>;
+  linkCount?: number;
+  linksSyncedAt?: string | null;
+} & Omit<
+  WpSite,
+  'id' | 'publishedCount' | 'hasSharedCred' | 'sharedUser' | 'linkCount' | 'linksSyncedAt'
+>;
 type WpPublishDoc = {
   _id: string;
   focusKeywordNorm: string;
@@ -81,14 +87,20 @@ function escapeRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-function toSiteDto(doc: WpSiteDoc, publishedCount = 0): WpSite {
-  const { _id, credUser, credPasswordSealed, ...rest } = doc;
+function toSiteDto(
+  doc: WpSiteDoc,
+  publishedCount = 0,
+  overrideLinks?: { linkCount: number; linksSyncedAt: string | null },
+): WpSite {
+  const { _id, credUser, credPasswordSealed, linkCount, linksSyncedAt, ...rest } = doc;
   return WpSiteSchema.parse({
     id: _id,
     ...rest,
     hasSharedCred: Boolean(credUser && credPasswordSealed),
     sharedUser: credUser ?? null,
     publishedCount,
+    linkCount: overrideLinks ? overrideLinks.linkCount : (linkCount ?? 0),
+    linksSyncedAt: overrideLinks ? overrideLinks.linksSyncedAt : (linksSyncedAt ?? null),
   });
 }
 
@@ -113,6 +125,7 @@ export class WordpressService implements OnModuleInit {
   constructor(
     @Inject(MONGO) db: Db,
     @Inject(ENV) private readonly env: Env,
+    private readonly siteLinks: SiteLinksService,
   ) {
     this.sites = db.collection<WpSiteDoc>('wp_sites');
     this.publishes = db.collection<WpPublishDoc>('wp_publishes');
@@ -146,7 +159,14 @@ export class WordpressService implements OnModuleInit {
         .toArray(),
     ]);
     const countMap = new Map(counts.map((c) => [c._id, c.count]));
-    return docs.map((doc) => toSiteDto(doc, countMap.get(doc._id) ?? 0));
+    const mainStats = this.siteLinks.mainCatalogStats();
+    return docs.map((doc) =>
+      toSiteDto(
+        doc,
+        countMap.get(doc._id) ?? 0,
+        this.siteLinks.isMainSiteUrl(doc.siteUrl) ? mainStats : undefined,
+      ),
+    );
   }
 
   async createSite(body: CreateWpSite): Promise<WpSite> {
@@ -242,10 +262,12 @@ export class WordpressService implements OnModuleInit {
   }
 
   async removeSite(id: string): Promise<{ deleted: true; id: string }> {
-    const res = await this.sites.deleteOne({ _id: id });
-    if (res.deletedCount === 0) {
+    const existing = await this.sites.findOne({ _id: id });
+    if (!existing) {
       throw new NotFoundException(`Không tìm thấy website ${id}`);
     }
+    await this.sites.deleteOne({ _id: id });
+    await this.siteLinks.removeSiteItems(id, existing.siteUrl);
     return { deleted: true, id };
   }
 

@@ -5,7 +5,8 @@ import {
   type WpSite,
   type WpSiteRole,
 } from "@seo/shared";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { z } from "zod";
 import { callBe, errorMessage } from "@/lib/be-client";
 import {
@@ -64,6 +65,207 @@ function formatTime(iso: string | null): string {
   }
 }
 
+type SiteActionMenuProps = {
+  site: WpSite;
+  connected: boolean;
+  onEdit: () => void;
+  onConnect: () => void;
+  onDisconnect: () => void;
+  onDelete: () => void;
+};
+
+function SiteActionMenu({
+  site,
+  connected,
+  onEdit,
+  onConnect,
+  onDisconnect,
+  onDelete,
+}: SiteActionMenuProps) {
+  const [open, setOpen] = useState(false);
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+
+    function updatePosition() {
+      const btn = triggerRef.current;
+      if (!btn) return;
+      const rect = btn.getBoundingClientRect();
+      const menuWidth = 208;
+      const menuHeight = connected ? 236 : 204;
+      const spaceBelow = window.innerHeight - rect.bottom;
+      const top =
+        spaceBelow < menuHeight + 12 && rect.top > menuHeight + 12
+          ? rect.top - menuHeight - 6
+          : rect.bottom + 6;
+      const left = Math.max(12, Math.min(rect.right - menuWidth, window.innerWidth - menuWidth - 12));
+      setPos({ top, left });
+    }
+
+    updatePosition();
+
+    function handleClickOutside(e: MouseEvent) {
+      const target = e.target as Node;
+      if (menuRef.current?.contains(target) || triggerRef.current?.contains(target)) return;
+      setOpen(false);
+    }
+
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
+    }
+
+    function handleCloseOnScroll() {
+      setOpen(false);
+    }
+
+    document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleKeyDown);
+    window.addEventListener("scroll", handleCloseOnScroll, true);
+    window.addEventListener("resize", handleCloseOnScroll);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("scroll", handleCloseOnScroll, true);
+      window.removeEventListener("resize", handleCloseOnScroll);
+    };
+  }, [open, connected]);
+
+  const itemClass =
+    "flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-text transition-colors hover:bg-raised";
+
+  return (
+    <>
+      <button
+        ref={triggerRef}
+        type="button"
+        className={`${button} btn-sm px-2`}
+        aria-label={`Thao tác khác cho ${site.name}`}
+        aria-expanded={open}
+        aria-haspopup="menu"
+        onClick={() => setOpen((prev) => !prev)}
+      >
+        <svg viewBox="0 0 16 16" className="h-4 w-4" fill="currentColor" aria-hidden="true">
+          <circle cx="3.25" cy="8" r="1.25" />
+          <circle cx="8" cy="8" r="1.25" />
+          <circle cx="12.75" cy="8" r="1.25" />
+        </svg>
+      </button>
+
+      {open &&
+        pos &&
+        createPortal(
+          <div
+            ref={menuRef}
+            role="menu"
+            aria-label={`Menu thao tác ${site.name}`}
+            style={{ top: pos.top, left: pos.left }}
+            className="fixed z-50 w-52 rounded-xl border border-line bg-surface p-1.5 shadow-lg"
+          >
+            <a
+              role="menuitem"
+              href={`${site.siteUrl}/wp-admin/`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={itemClass}
+              onClick={() => setOpen(false)}
+            >
+              <svg viewBox="0 0 16 16" className="h-4 w-4 shrink-0 text-muted" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+                <path d="M6.5 3.5H3.5v9h9v-3" strokeLinecap="round" strokeLinejoin="round" />
+                <path d="M9.5 2.5h4v4M13.5 2.5 7.5 8.5" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              Mở WP Admin
+            </a>
+            <a
+              role="menuitem"
+              href={`${site.siteUrl}/wp-admin/options-general.php?page=hupuna-seo-bridge`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={itemClass}
+              onClick={() => setOpen(false)}
+            >
+              <svg viewBox="0 0 16 16" className="h-4 w-4 shrink-0 text-muted" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+                <circle cx="8" cy="8" r="2.2" />
+                <path d="M8 2.2v1.6M8 12.2v1.6M2.2 8h1.6M12.2 8h1.6M3.9 3.9l1.1 1.1M11 11l1.1 1.1M12.1 3.9 11 5M5 11l-1.1 1.1" strokeLinecap="round" />
+              </svg>
+              Cài đặt Bridge
+            </a>
+
+            <div className="my-1 border-t border-line" />
+
+            <button
+              type="button"
+              role="menuitem"
+              className={itemClass}
+              onClick={() => {
+                setOpen(false);
+                onEdit();
+              }}
+            >
+              <svg viewBox="0 0 16 16" className="h-4 w-4 shrink-0 text-muted" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+                <path d="M11.3 2.7a1.5 1.5 0 0 1 2.1 2.1L6 12.2 3 13l.8-3 7.5-7.3Z" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              Sửa thông tin
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              className={itemClass}
+              onClick={() => {
+                setOpen(false);
+                onConnect();
+              }}
+            >
+              <svg viewBox="0 0 16 16" className="h-4 w-4 shrink-0 text-muted" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+                <path d="M6.5 9.5 9.5 6.5M5.3 7.2 3.8 8.7a2.5 2.5 0 1 0 3.5 3.5l1.5-1.5M10.7 8.8l1.5-1.5a2.5 2.5 0 1 0-3.5-3.5L7.2 5.3" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              {connected ? "Đổi tài khoản" : "Kết nối tài khoản"}
+            </button>
+            {connected && (
+              <button
+                type="button"
+                role="menuitem"
+                className={itemClass}
+                onClick={() => {
+                  setOpen(false);
+                  onDisconnect();
+                }}
+              >
+                <svg viewBox="0 0 16 16" className="h-4 w-4 shrink-0 text-muted" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+                  <path d="M3 3l10 10M6.2 9.8l-1.7 1.7a2.2 2.2 0 0 1-3.1-3.1l1.7-1.7M9.8 6.2l1.7-1.7a2.2 2.2 0 0 1 3.1 3.1l-1.7 1.7" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+                Ngắt kết nối
+              </button>
+            )}
+
+            <div className="my-1 border-t border-line" />
+
+            <button
+              type="button"
+              role="menuitem"
+              className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-danger transition-colors hover:bg-raised"
+              onClick={() => {
+                setOpen(false);
+                onDelete();
+              }}
+            >
+              <svg viewBox="0 0 16 16" className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+                <path d="M3 4.5h10M6 4.5V3h4v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              Xóa website
+            </button>
+          </div>,
+          document.body,
+        )}
+    </>
+  );
+}
+
 export function SitesTab({
   sites,
   loading,
@@ -107,6 +309,9 @@ export function SitesTab({
 
   const [deletingSite, setDeletingSite] = useState<WpSite | null>(null);
   const [deleting, setDeleting] = useState(false);
+
+  const mainCount = sites.filter((s) => s.role === "main").length;
+  const satelliteCount = sites.length - mainCount;
 
   const filtered = sites.filter((site) => {
     if (roleFilter !== "all" && site.role !== roleFilter) return false;
@@ -283,9 +488,9 @@ export function SitesTab({
           <div className="segmented" role="group" aria-label="Lọc loại website">
             {(
               [
-                ["all", "Tất cả"],
-                ["main", "Web chính"],
-                ["satellite", "Vệ tinh"],
+                ["all", `Tất cả (${sites.length})`],
+                ["main", `Web chính (${mainCount})`],
+                ["satellite", `Vệ tinh (${satelliteCount})`],
               ] as const
             ).map(([value, label]) => (
               <button
@@ -306,7 +511,7 @@ export function SitesTab({
             disabled={checkingAll || sites.length === 0}
             onClick={() => void handleCheckAll()}
           >
-            {checkingAll ? "Đang kiểm tra…" : "Kiểm tra tất cả site"}
+            {checkingAll ? "Đang kiểm tra…" : "Kiểm tra tất cả"}
           </button>
         </div>
       </div>
@@ -338,12 +543,12 @@ export function SitesTab({
           <table className="table w-full">
             <thead>
               <tr>
-                <th>Website</th>
-                <th>Chủ đề phụ trách</th>
-                <th>Trạng thái kỹ thuật</th>
-                <th>Tài khoản máy này</th>
-                <th className="text-right">Bài đã đẩy</th>
-                <th className="text-right">Thao tác</th>
+                <th className="whitespace-nowrap">Website</th>
+                <th className="whitespace-nowrap">Chủ đề</th>
+                <th className="whitespace-nowrap">Trạng thái</th>
+                <th className="whitespace-nowrap">Kết nối</th>
+                <th className="whitespace-nowrap text-right">Bài đã đẩy</th>
+                <th className="whitespace-nowrap text-right">Thao tác</th>
               </tr>
             </thead>
             <tbody>
@@ -358,14 +563,19 @@ export function SitesTab({
                   }
                 })();
                 const isBusy = checkingId === site.id || checkingAll;
+                const statusDotClass = site.pluginVersion
+                  ? "bg-ok"
+                  : site.lastCheckedAt
+                    ? "bg-warn"
+                    : "bg-muted";
 
                 return (
                   <tr key={site.id}>
-                    <td className="min-w-[200px]">
-                      <div className="flex flex-col gap-1">
-                        <div className="flex flex-wrap items-center gap-2">
+                    <td className="min-w-[210px] align-middle">
+                      <div className="flex flex-col gap-0.5">
+                        <div className="flex items-center gap-2">
                           <span className="font-semibold text-text">{site.name}</span>
-                          <span className="rounded bg-raised px-1.5 py-0.5 text-xs text-muted">
+                          <span className="shrink-0 rounded bg-raised px-1.5 py-0.5 text-xs text-muted">
                             {WP_ROLE_LABEL[site.role]}
                           </span>
                         </div>
@@ -373,85 +583,101 @@ export function SitesTab({
                           href={site.siteUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="text-xs text-accent hover:underline"
+                          className="w-fit text-xs text-accent hover:underline"
                         >
                           {host}
                         </a>
-                        {site.note && <p className="text-xs text-muted">{site.note}</p>}
+                        {site.note && (
+                          <p className="line-clamp-1 max-w-[240px] text-xs text-muted" title={site.note}>
+                            {site.note}
+                          </p>
+                        )}
                       </div>
                     </td>
 
-                    <td className="min-w-[140px] text-sm text-text">
-                      {site.topic || <span className="text-muted">Chưa ghi</span>}
+                    <td className="max-w-[260px] align-middle text-sm text-text">
+                      {site.topic ? (
+                        <p className="line-clamp-2 text-sm text-text" title={site.topic}>
+                          {site.topic}
+                        </p>
+                      ) : (
+                        <span className="text-xs text-muted">Chưa ghi</span>
+                      )}
                     </td>
 
-                    <td className="min-w-[190px]">
-                      <div className="flex flex-col gap-1 text-xs">
-                        {site.pluginVersion ? (
-                          <span className="text-ok">
-                            Bridge v{site.pluginVersion}
-                            {site.rankMath ? " · Rank Math bật" : " · Chưa có Rank Math"}
-                          </span>
-                        ) : site.lastCheckedAt ? (
-                          <span className="text-warn">Chưa thấy plugin Bridge</span>
-                        ) : (
-                          <span className="text-muted">Chưa kiểm tra plugin</span>
-                        )}
-                        <span className="text-muted">
-                          {site.forceDraft ? "Ép bản nháp · " : ""}
-                          Kiểm tra: {formatTime(site.lastCheckedAt)}
+                    <td className="min-w-[200px] align-middle">
+                      <div className="flex flex-col gap-0.5 text-xs">
+                        <span className="inline-flex items-center gap-1.5">
+                          <span className={`h-2 w-2 shrink-0 rounded-full ${statusDotClass}`} aria-hidden="true" />
+                          {site.pluginVersion ? (
+                            <span className="font-medium text-ok">
+                              Bridge v{site.pluginVersion}
+                              {site.rankMath ? " · Rank Math" : ""}
+                            </span>
+                          ) : site.lastCheckedAt ? (
+                            <span className="font-medium text-warn">Chưa có Bridge</span>
+                          ) : (
+                            <span className="text-muted">Chưa kiểm tra</span>
+                          )}
+                        </span>
+                        <span className="pl-3.5 text-muted">
+                          {site.forceDraft ? "Ép nháp · " : ""}
+                          {formatTime(site.lastCheckedAt)}
                         </span>
                       </div>
                     </td>
 
-                    <td className="min-w-[165px]">
-                      <div className="flex flex-col items-start gap-1 text-xs">
-                        {cred ? (
-                          <>
-                            <span className="text-ok">Đã kết nối ({cred.user})</span>
-                            <div className="flex flex-wrap items-center gap-2">
-                              <button
-                                type="button"
-                                className="text-link text-xs"
-                                onClick={() => {
-                                  setConnectError(null);
-                                  setCredUser(cred.user);
-                                  setCredPass("");
-                                  setConnectSite(site);
-                                }}
-                              >
-                                Đổi tài khoản
-                              </button>
-                              <button
-                                type="button"
-                                className="text-xs text-muted hover:text-danger"
-                                onClick={() => onRemoveCred(site.siteUrl)}
-                              >
-                                Ngắt kết nối
-                              </button>
-                            </div>
-                          </>
-                        ) : (
-                          <>
-                            <span className="text-muted">Chưa kết nối</span>
+                    <td className="min-w-[155px] align-middle">
+                      {cred ? (
+                        <div className="flex flex-col gap-0.5 text-xs">
+                          <span className="inline-flex items-center gap-1.5 font-medium text-ok">
+                            <span className="h-2 w-2 shrink-0 rounded-full bg-ok" aria-hidden="true" />
+                            <span className="truncate max-w-[130px]" title={cred.user}>
+                              {cred.user}
+                            </span>
+                          </span>
+                          <div className="flex items-center gap-2 pl-3.5">
                             <button
                               type="button"
-                              className={`${button} btn-sm`}
+                              className="text-link text-xs"
                               onClick={() => {
                                 setConnectError(null);
-                                setCredUser("");
+                                setCredUser(cred.user);
                                 setCredPass("");
                                 setConnectSite(site);
                               }}
                             >
-                              Kết nối tài khoản
+                              Đổi
                             </button>
-                          </>
-                        )}
-                      </div>
+                            <span className="text-muted" aria-hidden="true">·</span>
+                            <button
+                              type="button"
+                              className="text-xs text-muted hover:text-danger"
+                              onClick={() => onRemoveCred(site.siteUrl)}
+                            >
+                              Ngắt
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            className={`${button} btn-sm whitespace-nowrap`}
+                            onClick={() => {
+                              setConnectError(null);
+                              setCredUser("");
+                              setCredPass("");
+                              setConnectSite(site);
+                            }}
+                          >
+                            Kết nối
+                          </button>
+                        </div>
+                      )}
                     </td>
 
-                    <td className="text-right tabular-nums">
+                    <td className="whitespace-nowrap align-middle text-right tabular-nums">
                       <button
                         type="button"
                         className="text-link font-semibold tabular-nums"
@@ -462,36 +688,20 @@ export function SitesTab({
                       </button>
                     </td>
 
-                    <td className="min-w-[260px] text-right">
-                      <div className="flex flex-wrap items-center justify-end gap-1.5">
+                    <td className="whitespace-nowrap align-middle text-right">
+                      <div className="inline-flex items-center justify-end gap-1.5">
                         <button
                           type="button"
-                          className={`${button} btn-sm`}
+                          className={`${button} btn-sm whitespace-nowrap`}
                           disabled={isBusy}
                           onClick={() => void handleCheckOne(site)}
                         >
                           {checkingId === site.id ? "Đang kiểm tra…" : "Kiểm tra"}
                         </button>
-                        <a
-                          href={`${site.siteUrl}/wp-admin/`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className={`${button} btn-sm`}
-                        >
-                          WP Admin
-                        </a>
-                        <a
-                          href={`${site.siteUrl}/wp-admin/options-general.php?page=hupuna-seo-bridge`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className={`${button} btn-sm`}
-                        >
-                          Cài đặt Bridge
-                        </a>
-                        <button
-                          type="button"
-                          className={`${button} btn-sm`}
-                          onClick={() => {
+                        <SiteActionMenu
+                          site={site}
+                          connected={Boolean(cred)}
+                          onEdit={() => {
                             setSiteModalError(null);
                             setEditingModal({
                               id: site.id,
@@ -502,16 +712,15 @@ export function SitesTab({
                               note: site.note,
                             });
                           }}
-                        >
-                          Sửa
-                        </button>
-                        <button
-                          type="button"
-                          className={`${button} btn-sm text-danger`}
-                          onClick={() => setDeletingSite(site)}
-                        >
-                          Xóa
-                        </button>
+                          onConnect={() => {
+                            setConnectError(null);
+                            setCredUser(cred?.user ?? "");
+                            setCredPass("");
+                            setConnectSite(site);
+                          }}
+                          onDisconnect={() => onRemoveCred(site.siteUrl)}
+                          onDelete={() => setDeletingSite(site)}
+                        />
                       </div>
                     </td>
                   </tr>

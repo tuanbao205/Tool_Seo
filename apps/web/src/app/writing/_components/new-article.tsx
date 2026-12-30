@@ -6,6 +6,7 @@ import {
   ArticleSeriesResultSchema,
   ProductGroupSchema,
   RewritePreviewSchema,
+  WpSiteSchema,
   WritingStyleSchema,
   type Intent,
   type IntentLayout,
@@ -21,6 +22,7 @@ import { callBe, errorMessage } from "@/lib/be-client";
 import { confirmProduct } from "@/lib/confirm-product";
 import { lockedMessage, myClaude, openMyClaude } from "@/lib/my-claude";
 import { jsonBody, useList } from "@/lib/use-load";
+import { WP_ROLE_LABEL } from "@/lib/wp-sites";
 import { button, Card, field, Problem, primary, Spinner } from "../../_components/ui";
 import { INTENT } from "../../research/_components/labels";
 import { parseWritingQuery, MAX_SECONDARY } from "../../research/[id]/_utils/pick-plan";
@@ -38,6 +40,7 @@ import { ClaudeWriting, type ClaudeJob } from "./claude-writing";
 import { ModelPicker, useMyClaude } from "./model-picker";
 
 const Groups = ProductGroupSchema.array();
+const Sites = WpSiteSchema.array();
 
 function parseLines(raw: string): string[] {
   return raw
@@ -61,6 +64,7 @@ type SavedFormDraft = {
   researchMode: boolean;
   questionsText: string;
   facts: string;
+  targetSiteId?: string;
 };
 
 export function NewArticle() {
@@ -122,6 +126,7 @@ function ArticleFormView({ onClaude, query, style, onStyleChange, onReset }: {
   onReset: () => void;
 }) {
   const groups = useList(Groups, "catalog/groups");
+  const wpSites = useList(Sites, "wordpress/sites");
   const claudeModel = useMyClaude();
   const router = useRouter();
   const mounted = useRef(false);
@@ -189,6 +194,7 @@ function ArticleFormView({ onClaude, query, style, onStyleChange, onReset }: {
   const [researchMode, setResearchMode] = useState(false);
   const [questionsText, setQuestionsText] = useState("");
   const [facts, setFacts] = useState("");
+  const [targetSiteId, setTargetSiteId] = useState<string>("");
   const [busy, setBusy] = useState(false);
   const [checking, setChecking] = useState(false);
   const [readTop, setReadTop] = useState(true);
@@ -230,6 +236,7 @@ function ArticleFormView({ onClaude, query, style, onStyleChange, onReset }: {
         setResearchMode(Boolean(art.researchMode));
         setQuestionsText((art.questions ?? []).join("\n"));
         setFacts(art.facts ?? "");
+        setTargetSiteId(art.targetSiteId ?? "");
       })
       .catch(() => {
         // Fallback silently if article cannot be loaded
@@ -257,6 +264,7 @@ function ArticleFormView({ onClaude, query, style, onStyleChange, onReset }: {
         if (typeof saved.researchMode === "boolean") setResearchMode(saved.researchMode);
         if (typeof saved.questionsText === "string") setQuestionsText(saved.questionsText);
         if (typeof saved.facts === "string") setFacts(saved.facts);
+        if (typeof saved.targetSiteId === "string") setTargetSiteId(saved.targetSiteId);
       } catch {
         // Ignore corrupt or unavailable sessionStorage
       }
@@ -264,6 +272,9 @@ function ArticleFormView({ onClaude, query, style, onStyleChange, onReset }: {
     return () => window.clearTimeout(timer);
   }, [shouldRestore, fromArticleId]);
 
+  const selectedSite = targetSiteId
+    ? (wpSites.data ?? []).find((s) => s.id === targetSiteId) ?? null
+    : null;
   const form: ArticleForm = {
     focusKeyword,
     secondaryKeywords: parseLines(secondaryText),
@@ -277,6 +288,8 @@ function ArticleFormView({ onClaude, query, style, onStyleChange, onReset }: {
     notes: notes.trim(),
     facts,
     competitorRunId: null,
+    targetSiteId: selectedSite?.id ?? null,
+    targetSiteUrl: selectedSite?.siteUrl ?? null,
     style,
   };
   /** What is set behind "Nâng cao", so it can stay closed. */
@@ -291,7 +304,7 @@ function ArticleFormView({ onClaude, query, style, onStyleChange, onReset }: {
 
   function saveFormDraft() {
     const draftToSave: SavedFormDraft = {
-      focusKeyword, secondaryText, intents, notes, groupId: currentGroup, intentLayout, pageType, sourceUrl, researchMode, questionsText, facts,
+      focusKeyword, secondaryText, intents, notes, groupId: currentGroup, intentLayout, pageType, sourceUrl, researchMode, questionsText, facts, targetSiteId,
     };
     try {
       window.sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draftToSave));
@@ -561,6 +574,23 @@ function ArticleFormView({ onClaude, query, style, onStyleChange, onReset }: {
             <option value={1500}>Khoảng 1.500 từ</option>
             <option value={2000}>Khoảng 2.000 từ</option>
             <option value={2500}>Khoảng 2.500 từ (đủ điểm độ dài Rank Math)</option>
+          </select>
+        </label>
+
+        <label className="flex flex-col gap-1 text-sm">
+          <span className="font-medium">Website đích (gắn link)</span>
+          <select
+            className={field}
+            value={targetSiteId}
+            disabled={busy}
+            onChange={(e) => setTargetSiteId(e.target.value)}
+          >
+            <option value="">Mặc định (Web chính Hupuna)</option>
+            {(wpSites.data ?? []).map((site) => (
+              <option key={site.id} value={site.id}>
+                {site.name} ({WP_ROLE_LABEL[site.role]})
+              </option>
+            ))}
           </select>
         </label>
 

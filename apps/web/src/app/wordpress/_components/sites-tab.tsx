@@ -1,6 +1,7 @@
 "use client"; // Tab 1: Manage company WordPress sites (main & satellite), bridge health, and browser credentials.
 
 import {
+  SyncSiteLinksResultSchema,
   WpSiteSchema,
   type WpSite,
   type WpSiteRole,
@@ -68,6 +69,8 @@ function formatTime(iso: string | null): string {
 type SiteActionMenuProps = {
   site: WpSite;
   connected: boolean;
+  syncingLinks: boolean;
+  onSyncLinks: () => void;
   onEdit: () => void;
   onConnect: () => void;
   onDisconnect: () => void;
@@ -77,6 +80,8 @@ type SiteActionMenuProps = {
 function SiteActionMenu({
   site,
   connected,
+  syncingLinks,
+  onSyncLinks,
   onEdit,
   onConnect,
   onDisconnect,
@@ -95,7 +100,7 @@ function SiteActionMenu({
       if (!btn) return;
       const rect = btn.getBoundingClientRect();
       const menuWidth = 208;
-      const menuHeight = connected ? 236 : 204;
+      const menuHeight = connected ? 272 : 240;
       const spaceBelow = window.innerHeight - rect.bottom;
       const top =
         spaceBelow < menuHeight + 12 && rect.top > menuHeight + 12
@@ -195,6 +200,22 @@ function SiteActionMenu({
               </svg>
               Cài đặt Bridge
             </a>
+            <button
+              type="button"
+              role="menuitem"
+              disabled={syncingLinks}
+              className={`${itemClass} disabled:opacity-50`}
+              onClick={() => {
+                setOpen(false);
+                onSyncLinks();
+              }}
+            >
+              <svg viewBox="0 0 16 16" className="h-4 w-4 shrink-0 text-muted" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+                <path d="M13 8a5 5 0 0 1-8.5 3.5M3 8a5 5 0 0 1 8.5-3.5" strokeLinecap="round" />
+                <path d="M11.5 2.5v2.3H9.2M4.5 13.5v-2.3h2.3" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              {syncingLinks ? "Đang đồng bộ link…" : "Đồng bộ kho link"}
+            </button>
 
             <div className="my-1 border-t border-line" />
 
@@ -281,6 +302,9 @@ export function SitesTab({
   const [query, setQuery] = useState("");
   const [checkingId, setCheckingId] = useState<string | null>(null);
   const [checkingAll, setCheckingAll] = useState(false);
+  const [syncingLinksId, setSyncingLinksId] = useState<string | null>(null);
+  const [syncingAllLinks, setSyncingAllLinks] = useState(false);
+  const [syncLinksProgress, setSyncLinksProgress] = useState("");
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -382,6 +406,66 @@ export function SitesTab({
         : `Đã kiểm tra ${okCount}/${sites.length} website (${failCount} website không phản hồi CORS hoặc đang tắt Bridge).`,
     );
     setCheckingAll(false);
+  }
+
+  async function handleSyncSiteLinks(site: WpSite) {
+    setSyncingLinksId(site.id);
+    setActionError(null);
+    setStatusMessage(null);
+    try {
+      const res = await callBe(
+        SyncSiteLinksResultSchema,
+        `wordpress/sites/${encodeURIComponent(site.id)}/sync-links`,
+        { method: "POST" },
+      );
+      setStatusMessage(
+        res.usedMainCatalog
+          ? `${site.name}: Đang dùng chung kho Catalog chính (${res.total} link).`
+          : `${site.name}: Đã đồng bộ ${res.total} link (${res.posts} bài, ${res.pages} trang, ${res.products} sản phẩm).`,
+      );
+      onChanged();
+    } catch (cause) {
+      setActionError(errorMessage(cause));
+    } finally {
+      setSyncingLinksId(null);
+    }
+  }
+
+  async function handleSyncAllLinks() {
+    if (sites.length === 0) return;
+    setSyncingAllLinks(true);
+    setActionError(null);
+    setStatusMessage(null);
+    let synced = 0;
+    let totalLinks = 0;
+    const failedNames: string[] = [];
+
+    try {
+      for (let i = 0; i < sites.length; i += 1) {
+        const site = sites[i];
+        setSyncLinksProgress(`Đang đồng bộ (${i + 1}/${sites.length}): ${site.name}…`);
+        try {
+          const res = await callBe(
+            SyncSiteLinksResultSchema,
+            `wordpress/sites/${encodeURIComponent(site.id)}/sync-links`,
+            { method: "POST" },
+          );
+          synced += 1;
+          totalLinks += res.total;
+        } catch {
+          failedNames.push(site.name);
+        }
+      }
+      onChanged();
+      setStatusMessage(
+        failedNames.length === 0
+          ? `Đã đồng bộ kho link cho ${synced} website (${totalLinks.toLocaleString("vi-VN")} link nội bộ sẵn sàng).`
+          : `Đã đồng bộ ${synced}/${sites.length} website (${totalLinks.toLocaleString("vi-VN")} link). Không đọc được: ${failedNames.join(", ")}.`,
+      );
+    } finally {
+      setSyncingAllLinks(false);
+      setSyncLinksProgress("");
+    }
   }
 
   async function handleSaveSite(event: React.FormEvent) {
@@ -508,6 +592,14 @@ export function SitesTab({
           <button
             type="button"
             className={button}
+            disabled={syncingAllLinks || sites.length === 0}
+            onClick={() => void handleSyncAllLinks()}
+          >
+            {syncingAllLinks ? syncLinksProgress || "Đang đồng bộ kho link…" : "Đồng bộ kho link"}
+          </button>
+          <button
+            type="button"
+            className={button}
             disabled={checkingAll || sites.length === 0}
             onClick={() => void handleCheckAll()}
           >
@@ -622,6 +714,12 @@ export function SitesTab({
                         </span>
                         <span className="pl-3.5 text-muted">
                           {site.forceDraft ? "Ép nháp · " : ""}
+                          {site.linkCount > 0
+                            ? `${site.linkCount} link`
+                            : site.linksSyncedAt
+                              ? "0 link"
+                              : "Chưa đồng bộ link"}
+                          {" · "}
                           {formatTime(site.lastCheckedAt)}
                         </span>
                       </div>
@@ -701,6 +799,8 @@ export function SitesTab({
                         <SiteActionMenu
                           site={site}
                           connected={Boolean(cred)}
+                          syncingLinks={syncingLinksId === site.id || syncingAllLinks}
+                          onSyncLinks={() => void handleSyncSiteLinks(site)}
                           onEdit={() => {
                             setSiteModalError(null);
                             setEditingModal({

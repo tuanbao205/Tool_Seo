@@ -3,6 +3,7 @@
 import {
   MAX_INTENTS,
   ProductGroupSchema,
+  WpSiteSchema,
   type Intent,
   type IntentLayout,
   type WritingStyle,
@@ -12,6 +13,7 @@ import { useMemo, useState } from "react";
 import { z } from "zod";
 import { callBe, errorMessage } from "@/lib/be-client";
 import { useList } from "@/lib/use-load";
+import { WP_ROLE_LABEL } from "@/lib/wp-sites";
 import { SlidingTabs } from "../../_components/sliding-tabs";
 import { button, field, primary, Problem } from "../../_components/ui";
 import { INTENT } from "../../research/_components/labels";
@@ -22,6 +24,7 @@ import { ModelPicker, readStoredAiModel } from "./model-picker";
 import { TONES } from "./style-fields";
 
 const GroupsSchema = ProductGroupSchema.array();
+const SitesSchema = WpSiteSchema.array();
 const FromOutlineResSchema = z.object({
   id: z.number().int().positive(),
   started: z.boolean(),
@@ -63,6 +66,7 @@ function parseLines(raw: string): string[] {
 export function FromOutlineForm() {
   const router = useRouter();
   const groups = useList(GroupsSchema, "catalog/groups");
+  const wpSites = useList(SitesSchema, "wordpress/sites");
 
   const [focusKeyword, setFocusKeyword] = useState("");
   const [secondaryText, setSecondaryText] = useState("");
@@ -70,6 +74,7 @@ export function FromOutlineForm() {
   const [intents, setIntents] = useState<Intent[]>(["informational"]);
   const [intentLayout, setIntentLayout] = useState<IntentLayout>("blocks");
   const [groupId, setGroupId] = useState<number>(0);
+  const [targetSiteId, setTargetSiteId] = useState<string>("");
   const [targetWords, setTargetWords] = useState(1400);
   const [tone, setTone] = useState<WritingStyle["tone"]>("tu_van");
 
@@ -119,6 +124,9 @@ export function FromOutlineForm() {
     setError(null);
     try {
       const modelSelection = readStoredAiModel();
+      const selectedSite = targetSiteId
+        ? (wpSites.data ?? []).find((s) => s.id === targetSiteId) ?? null
+        : null;
       const res = await callBe(FromOutlineResSchema, "writing/articles/from-outline", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -130,6 +138,8 @@ export function FromOutlineForm() {
           intents,
           intentLayout,
           groupId,
+          targetSiteId: selectedSite?.id ?? null,
+          targetSiteUrl: selectedSite?.siteUrl ?? null,
           outlineText: outlineText.trim(),
           title: customTitle.trim(),
           meta: customMeta.trim(),
@@ -182,7 +192,23 @@ export function FromOutlineForm() {
           </div>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          <label className="flex flex-col gap-1 text-xs font-medium text-muted">
+            Website đích (gắn link)
+            <select
+              className={field}
+              value={targetSiteId}
+              onChange={(e) => setTargetSiteId(e.target.value)}
+            >
+              <option value="">Mặc định (Web chính Hupuna)</option>
+              {(wpSites.data ?? []).map((site) => (
+                <option key={site.id} value={site.id}>
+                  {site.name} ({WP_ROLE_LABEL[site.role]})
+                </option>
+              ))}
+            </select>
+          </label>
+
           <label className="flex flex-col gap-1 text-xs font-medium text-muted">
             Loại trang
             <select

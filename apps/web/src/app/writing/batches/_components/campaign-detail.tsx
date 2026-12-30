@@ -2,6 +2,7 @@
 
 import {
   ArticleDetailSchema,
+  ArticleRelinkSiteResultSchema,
   ExportPackageSchema,
   WpCampaignSchema,
   WpPublishPageSchema,
@@ -17,7 +18,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { z } from "zod";
 import { callBe, errorMessage } from "@/lib/be-client";
 import { jsonBody, useList, useLoad } from "@/lib/use-load";
-import { useWpSiteCreds, WP_ROLE_LABEL, WP_STATUS_META } from "@/lib/wp-sites";
+import { findMismatchedInternalLinks, useWpSiteCreds, WP_ROLE_LABEL, WP_STATUS_META } from "@/lib/wp-sites";
 import { button, Card, primary, Problem, Spinner } from "../../../_components/ui";
 import { checkWpPublishLogin, publishArticleToWordPress } from "../../[id]/_utils/wp-publish";
 
@@ -44,6 +45,8 @@ export function CampaignDetail({ campaignId }: { campaignId: string }) {
   const [pushProgress, setPushProgress] = useState("");
   const [pushSummary, setPushSummary] = useState<string | null>(null);
   const [savingSiteFor, setSavingSiteFor] = useState<string | null>(null);
+  const [relinkingItemId, setRelinkingItemId] = useState<string | null>(null);
+  const [relinkingAll, setRelinkingAll] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
   const campaign = campaignLoad.data;
@@ -165,6 +168,8 @@ export function CampaignDetail({ campaignId }: { campaignId: string }) {
     setSavingSiteFor(itemId);
     setActionError(null);
     try {
+      const currentItem = campaign.items.find((i) => i.id === itemId);
+      const nextSite = nextSiteId ? siteMap.get(nextSiteId) ?? null : null;
       const nextItems = campaign.items.map((item) =>
         item.id === itemId ? { ...item, targetSiteId: nextSiteId } : item,
       );
@@ -173,11 +178,113 @@ export function CampaignDetail({ campaignId }: { campaignId: string }) {
         `wordpress/campaigns/${encodeURIComponent(campaign.id)}`,
         jsonBody("PATCH", { items: nextItems }),
       );
+      // If the article hasn't been drafted yet, sync its target site immediately so writing uses the new site's links.
+      if (currentItem?.articleId) {
+        const art = articles[currentItem.articleId];
+        if (art && !art.draft) {
+          await callBe(
+            ArticleRelinkSiteResultSchema,
+            `writing/articles/${currentItem.articleId}/relink-site`,
+            jsonBody("POST", {
+              targetSiteId: nextSite?.id ?? null,
+              targetSiteUrl: nextSite?.siteUrl ?? null,
+            }),
+          ).catch(() => undefined);
+          await fetchArticles([currentItem.articleId]);
+        }
+      }
       campaignLoad.reload();
     } catch (cause) {
       setActionError(errorMessage(cause));
     } finally {
       setSavingSiteFor(null);
+    }
+  }
+
+  const mismatchedRows = useMemo(() => {
+    if (!campaign) return [] as { item: WpCampaignItem; site: WpSite }[];
+    const rows: { item: WpCampaignItem; site: WpSite }[] = [];
+    for (const item of campaign.items) {
+      if (!item.articleId || !item.targetSiteId) continue;
+      const site = siteMap.get(item.targetSiteId);
+      const art = articles[item.articleId];
+      if (!site || !art?.draft) continue;
+      if (findMismatchedInternalLinks(art.draft.links, site.siteUrl).mismatched.length > 0) {
+        rows.push({ item, site });
+      }
+    }
+    return rows;
+  }, [articles, campaign, siteMap]);
+
+  async function handleRelinkAllMismatched() {
+    if (mismatchedRows.length === 0) return;
+    setRelinkingAll(true);
+    setActionError(null);
+    setPushSummary(null);
+    let done = 0;
+    let totalRemoved = 0;
+    let totalAdded = 0;
+    const failed: string[] = [];
+    try {
+      for (let i = 0; i < mismatchedRows.length; i += 1) {
+        const { item, site } = mismatchedRows[i];
+        if (!item.articleId) continue;
+        setPushProgress(`Đang cập nhật link (${i + 1}/${mismatchedRows.length}): "${item.keyword}" → ${site.name}…`);
+        try {
+          const res = await callBe(
+            ArticleRelinkSiteResultSchema,
+            `writing/articles/${item.articleId}/relink-site`,
+            jsonBody("POST", {
+              targetSiteId: site.id,
+              targetSiteUrl: site.siteUrl,
+            }),
+          );
+          done += 1;
+          totalRemoved += res.removedCount;
+          totalAdded += res.addedCount;
+        } catch {
+          failed.push(item.keyword);
+        }
+      }
+      const ids = mismatchedRows
+        .map((r) => r.item.articleId)
+        .filter((id): id is number => typeof id === "number" && id > 0);
+      await fetchArticles(ids);
+      setPushSummary(
+        failed.length === 0
+          ? `Đã cập nhật link cho ${done} bài: gỡ ${totalRemoved} link lệch tên miền, gắn ${totalAdded} link nội bộ đúng website đích.`
+          : `Đã cập nhật ${done}/${mismatchedRows.length} bài (gỡ ${totalRemoved}, gắn ${totalAdded}). Lỗi ở: ${failed.join(", ")}.`,
+      );
+    } finally {
+      setRelinkingAll(false);
+      setPushProgress("");
+    }
+  }
+
+  async function handleRelinkItem(item: WpCampaignItem, site: WpSite) {
+    if (!item.articleId) return;
+    setRelinkingItemId(item.id);
+    setActionError(null);
+    setPushSummary(null);
+    try {
+      const res = await callBe(
+        ArticleRelinkSiteResultSchema,
+        `writing/articles/${item.articleId}/relink-site`,
+        jsonBody("POST", {
+          targetSiteId: site.id,
+          targetSiteUrl: site.siteUrl,
+        }),
+      );
+      await fetchArticles([item.articleId]);
+      const parts = [`"${item.keyword}" (${site.name}):`];
+      if (res.removedCount > 0) parts.push(`đã gỡ ${res.removedCount} link khác tên miền`);
+      parts.push(`gắn ${res.addedCount} link nội bộ mới`);
+      if (res.note) parts.push(`(${res.note})`);
+      setPushSummary(parts.join(" "));
+    } catch (cause) {
+      setActionError(errorMessage(cause));
+    } finally {
+      setRelinkingItemId(null);
     }
   }
 
@@ -402,7 +509,7 @@ export function CampaignDetail({ campaignId }: { campaignId: string }) {
             <button
               type="button"
               className={`${button} btn-sm`}
-              disabled={pushing}
+              disabled={pushing || relinkingAll}
               onClick={() => {
                 const ids = campaign.items
                   .map((i) => i.articleId)
@@ -413,6 +520,18 @@ export function CampaignDetail({ campaignId }: { campaignId: string }) {
             >
               Làm mới trạng thái
             </button>
+            {mismatchedRows.length > 0 && (
+              <button
+                type="button"
+                className={`${button} btn-sm text-warn`}
+                disabled={pushing || relinkingAll}
+                onClick={() => void handleRelinkAllMismatched()}
+              >
+                {relinkingAll
+                  ? "Đang cập nhật link…"
+                  : `Cập nhật tất cả link lệch (${mismatchedRows.length})`}
+              </button>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -473,6 +592,10 @@ export function CampaignDetail({ campaignId }: { campaignId: string }) {
                 const publishRec = getPublishForItem(item);
                 const pushable = canPushItem(item);
                 const checked = effectiveSelectedIds.includes(item.id);
+                const linkMismatch = site
+                  ? findMismatchedInternalLinks(art?.draft?.links, site.siteUrl)
+                  : { mismatched: [], foreignHosts: [] };
+                const isRelinking = relinkingItemId === item.id;
 
                 return (
                   <tr key={item.id} className="bg-surface">
@@ -544,6 +667,22 @@ export function CampaignDetail({ campaignId }: { campaignId: string }) {
                           <span className={`text-xs ${hasCred ? "text-ok" : "text-warn"}`}>
                             {hasCred ? "Đã kết nối trình duyệt" : "Chưa kết nối Mật khẩu ứng dụng"}
                           </span>
+                        )}
+                        {site && linkMismatch.mismatched.length > 0 && item.articleId && (
+                          <div className="mt-1 flex flex-col gap-1.5 rounded-lg border border-warn/30 bg-warn/8 p-2 text-xs text-warn">
+                            <span>
+                              Lệch tên miền: {linkMismatch.mismatched.length} link nội bộ đang trỏ sang{" "}
+                              {linkMismatch.foreignHosts.join(", ")}.
+                            </span>
+                            <button
+                              type="button"
+                              className={`${button} btn-sm w-fit`}
+                              disabled={isRelinking || pushing}
+                              onClick={() => void handleRelinkItem(item, site)}
+                            >
+                              {isRelinking ? "Đang cập nhật link…" : "Cập nhật lại link theo web mới"}
+                            </button>
+                          </div>
                         )}
                       </div>
                     </td>

@@ -41,7 +41,8 @@ export const timeoutFor = (path: string[]) => {
     path.includes("ai-edit") ||
     path.includes("semantic-keywords") ||
     path.includes("enrich-volume") ||
-    path.includes("playground")
+    path.includes("playground") ||
+    path.includes("sync-links")
   )
     return 60_000;
   // The answer stream; the page reconnects when it is cut.

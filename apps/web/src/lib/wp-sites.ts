@@ -91,6 +91,38 @@ export function normalizeWpSiteOrigin(raw: string): string {
   return url.origin.toLowerCase();
 }
 
+export function siteHostOf(raw: string | null | undefined): string {
+  const trimmed = (raw ?? "").trim();
+  if (!trimmed) return "";
+  try {
+    const parsed = new URL(/^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`);
+    return parsed.hostname.toLowerCase().replace(/^www\./, "");
+  } catch {
+    return "";
+  }
+}
+
+export function findMismatchedInternalLinks<T extends { kind: string; url: string }>(
+  links: readonly T[] | null | undefined,
+  targetSiteUrl: string | null | undefined,
+): { mismatched: T[]; foreignHosts: string[] } {
+  const expected = siteHostOf(targetSiteUrl);
+  if (!expected || !links || links.length === 0) {
+    return { mismatched: [], foreignHosts: [] };
+  }
+  const mismatched: T[] = [];
+  const foreignHosts = new Set<string>();
+  for (const link of links) {
+    if (link.kind !== "internal") continue;
+    const host = siteHostOf(link.url);
+    if (host && host !== expected) {
+      mismatched.push(link);
+      foreignHosts.add(host);
+    }
+  }
+  return { mismatched, foreignHosts: [...foreignHosts] };
+}
+
 function subscribe(listener: () => void) {
   window.addEventListener(CHANGED, listener);
   window.addEventListener("storage", listener);

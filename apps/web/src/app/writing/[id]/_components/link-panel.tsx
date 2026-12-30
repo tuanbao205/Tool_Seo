@@ -1,11 +1,21 @@
 "use client"; // link suggestions the user accepts or drops one by one, and the links already chosen
 
-import { LinkSuggestionsSchema, type DraftDoc, type DraftLink, type LinkSuggestion } from "@seo/shared";
+import {
+  ArticleRelinkSiteResultSchema,
+  LinkSuggestionsSchema,
+  WpSiteSchema,
+  type DraftDoc,
+  type DraftLink,
+  type LinkSuggestion,
+} from "@seo/shared";
 import { useState } from "react";
 import { callBe, errorMessage } from "@/lib/be-client";
-import { jsonBody } from "@/lib/use-load";
-import { button, primary, Problem, TaskLoading } from "../../../_components/ui";
+import { jsonBody, useList } from "@/lib/use-load";
+import { findMismatchedInternalLinks, siteHostOf, WP_ROLE_LABEL } from "@/lib/wp-sites";
+import { button, field, primary, Problem, TaskLoading } from "../../../_components/ui";
 import { acceptSuggestion, freshSuggestions, isStale, removeLink, textsOf } from "../_utils/links";
+
+const WpSitesList = WpSiteSchema.array();
 
 type Props = {
   base: string;
@@ -16,18 +26,80 @@ type Props = {
   flush: () => Promise<boolean>;
   busy: boolean;
   saveLinks: (links: DraftLink[]) => Promise<void>;
+  targetSiteId?: string | null;
+  targetSiteUrl?: string | null;
+  onRelinked?: (notice: string) => Promise<void> | void;
 };
 
 const KIND = { internal: "Nội bộ", external: "Link ngoài" } as const;
 const GENERIC_REASON = "Tên trang đích xuất hiện trong câu phù hợp với mục này.";
 
-export function LinkPanel({ base, doc, draftVersionId, flush, busy, saveLinks }: Props) {
+export function LinkPanel({
+  base,
+  doc,
+  draftVersionId,
+  flush,
+  busy,
+  saveLinks,
+  targetSiteId,
+  targetSiteUrl,
+  onRelinked,
+}: Props) {
   const [suggestions, setSuggestions] = useState<LinkSuggestion[]>(() => freshSuggestions(doc, draftVersionId));
   const [note, setNote] = useState("");
   const [loading, setLoading] = useState(false);
+  const [relinking, setRelinking] = useState(false);
+  const [pickedSiteId, setPickedSiteId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const wpSites = useList(WpSitesList, onRelinked ? "wordpress/sites" : null);
+  const sites = wpSites.data ?? [];
+  const resolvedSiteId =
+    pickedSiteId !== null
+      ? pickedSiteId
+      : (targetSiteId ?? sites.find((s) => s.role === "main")?.id ?? "");
+  const activeSite = sites.find((s) => s.id === resolvedSiteId) ?? null;
+  const expectedUrl = activeSite?.siteUrl ?? targetSiteUrl ?? null;
+  const mismatch = findMismatchedInternalLinks(doc.links, expectedUrl);
+  const siteChanged =
+    pickedSiteId !== null &&
+    (activeSite?.id ?? null) !== (targetSiteId ?? null) &&
+    siteHostOf(activeSite?.siteUrl) !== siteHostOf(targetSiteUrl);
   const texts = textsOf(doc);
   const where = (index: number) => (index === -1 ? "Mở bài" : (doc.draft.sections[index]?.heading ?? `Mục ${index + 1}`));
+
+  async function relinkToSite() {
+    if (!onRelinked) return;
+    setError(null);
+    setNote("");
+    setRelinking(true);
+    try {
+      if (!(await flush())) throw new Error("Chưa lưu được bài, hãy thử lại");
+      const res = await callBe(
+        ArticleRelinkSiteResultSchema,
+        `${base}/relink-site`,
+        jsonBody("POST", {
+          targetSiteId: activeSite?.id ?? null,
+          targetSiteUrl: activeSite?.siteUrl ?? null,
+        }),
+      );
+      setPickedSiteId(null);
+      setSuggestions([]);
+      const msg = [
+        activeSite ? `Đã cập nhật link theo ${activeSite.name}:` : "Đã cập nhật link theo website mới:",
+        res.removedCount > 0 ? `gỡ ${res.removedCount} link cũ,` : "",
+        `gắn ${res.addedCount} link nội bộ mới.`,
+        res.note || "",
+      ]
+        .filter(Boolean)
+        .join(" ");
+      setNote(msg);
+      await onRelinked(msg);
+    } catch (cause) {
+      setError(errorMessage(cause) || "Không cập nhật được link theo website mới.");
+    } finally {
+      setRelinking(false);
+    }
+  }
 
   function jumpToAnchor(sectionIndex: number, anchor: string) {
     const container = document.getElementById(`part-${sectionIndex}`);
@@ -96,6 +168,41 @@ export function LinkPanel({ base, doc, draftVersionId, flush, busy, saveLinks }:
           </button>
         </div>
       </div>
+      {onRelinked && sites.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-raised/40 px-2.5 py-2 text-xs">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-muted">Website lấy link nội bộ:</span>
+            <select
+              aria-label="Website lấy link nội bộ"
+              className={`${field} !w-auto !py-1 text-xs`}
+              disabled={busy || loading || relinking}
+              value={resolvedSiteId}
+              onChange={(e) => setPickedSiteId(e.target.value)}
+            >
+              {sites.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name} ({WP_ROLE_LABEL[s.role]})
+                </option>
+              ))}
+            </select>
+          </div>
+          {(siteChanged || mismatch.mismatched.length > 0) && (
+            <button
+              type="button"
+              className={`${primary} !min-h-0 !px-2.5 !py-1 text-xs`}
+              disabled={busy || loading || relinking}
+              onClick={() => void relinkToSite()}
+            >
+              {relinking ? "Đang cập nhật link…" : "Cập nhật lại link theo web mới"}
+            </button>
+          )}
+        </div>
+      )}
+      {onRelinked && mismatch.mismatched.length > 0 && (
+        <p className="rounded-lg border border-warn/30 bg-warn/8 px-2.5 py-1.5 text-xs text-warn">
+          Lệch tên miền: đang có {mismatch.mismatched.length} link nội bộ trỏ sang {mismatch.foreignHosts.join(", ")}. Bấm &ldquo;Cập nhật lại link theo web mới&rdquo; để thay sang đúng tên miền đích.
+        </p>
+      )}
       {error && <Problem message={error} />}
       {note && <p className="text-xs text-muted">{note}</p>}
       {loading && <TaskLoading label="Đang tìm gợi ý liên kết…" detail="Bạn có thể xem từng gợi ý rồi chọn nhận hoặc bỏ." />}

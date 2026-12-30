@@ -1281,7 +1281,22 @@ export const DraftEditor = memo(function DraftEditor({ detail, comparison, autoS
           )}
           {doc && !drafting && <ArticleClosingBlocks data={closing.data} />}
           </article>
-          {doc && !drafting && <LinkPanel base={base} doc={doc} draftVersionId={detail.draftVersionId} flush={autosave.flush} busy={stream.busy || anyFix} saveLinks={saveLinks} />}
+          {doc && !drafting && (
+            <LinkPanel
+              base={base}
+              doc={doc}
+              draftVersionId={detail.draftVersionId}
+              flush={autosave.flush}
+              busy={stream.busy || anyFix}
+              saveLinks={saveLinks}
+              targetSiteId={detail.targetSiteId}
+              targetSiteUrl={detail.targetSiteUrl}
+              onRelinked={async (notice) => {
+                const fresh = await callBe(ArticleDetailSchema, base);
+                replace(fresh, notice);
+              }}
+            />
+          )}
         </div>
         {workspace && doc && (
           <div ref={panel} tabIndex={-1} className="draft-score-panel">

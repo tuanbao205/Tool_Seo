@@ -345,7 +345,6 @@ export function CampaignCreateForm() {
     try {
       const articlesPayload = selectedRows.map((row) => {
         const site = row.targetSiteId ? siteMap.get(row.targetSiteId) ?? null : null;
-        const isSatellite = site?.role === "satellite";
         return {
           focusKeyword: row.keyword.trim(),
           secondaryKeywords: [],
@@ -359,7 +358,8 @@ export function CampaignCreateForm() {
           campaignOnly: true,
           notes: buildIndependentNote(row, site),
           facts: facts.trim(),
-          ideaLinkUrls: isSatellite ? [] : undefined,
+          targetSiteId: site?.id ?? null,
+          targetSiteUrl: site?.siteUrl ?? null,
           style: {
             tone,
             toneNote: "",
@@ -367,8 +367,8 @@ export function CampaignCreateForm() {
             allowH3: true,
             targetWords,
             frame: "auto",
-            // Satellite articles never receive main-site internal links
-            addLinks: !isSatellite,
+            // Every article receives internal links strictly from its own target website
+            addLinks: true,
           },
         };
       });
@@ -512,7 +512,7 @@ export function CampaignCreateForm() {
         </label>
 
         <p className="rounded-lg border border-line bg-raised/50 px-3 py-2 text-xs text-muted">
-          Chế độ bài độc lập: các bài gắn vào website <strong className="font-medium text-text">Vệ tinh</strong> sẽ tự tắt chèn link nội bộ về trang chính và giữ hoàn toàn độc lập, không liên kết chéo giữa các site.
+          Chế độ bài độc lập theo từng website: mỗi bài sẽ tự lấy <strong className="font-medium text-text">link nội bộ của đúng website đích</strong> (không chèn link chéo sang web khác) và giữ nguyên link tham khảo ngoài nếu có.
         </p>
       </Card>
 
@@ -818,9 +818,11 @@ export function CampaignCreateForm() {
                           />
                           <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted">
                             <span className="rounded bg-raised px-1.5 py-0.5">{SOURCE_LABEL[row.source]}</span>
-                            {assignedSite?.role === "satellite" && (
+                            {assignedSite && (
                               <span className="rounded bg-accent/10 px-1.5 py-0.5 text-accent">
-                                Độc lập · tắt link trang chính
+                                {assignedSite.linkCount > 0
+                                  ? `Link nội bộ ${assignedSite.name} (${assignedSite.linkCount})`
+                                  : `Link nội bộ ${assignedSite.name}`}
                               </span>
                             )}
                           </div>

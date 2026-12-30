@@ -61,6 +61,9 @@ export default function ImagesPage() {
   const [suggestions, setSuggestions] = useState<ImageSuggestion[]>([]);
   const [hupunaImages, setHupunaImages] = useState<HupunaImage[]>([]);
   const [selectedHupunaImageUrl, setSelectedHupunaImageUrl] = useState<string | null>(null);
+  const [hupunaSearchQuery, setHupunaSearchQuery] = useState("");
+  const [manualHupunaReference, setManualHupunaReference] = useState<File | null>(null);
+  const [referencePickerOpen, setReferencePickerOpen] = useState(false);
   const [searchingHupuna, setSearchingHupuna] = useState(false);
   const [hupunaSearchError, setHupunaSearchError] = useState<string | null>(null);
   const [imagePage, setImagePage] = useState<z.infer<typeof ImageListSchema> | null>(null);
@@ -127,21 +130,34 @@ export default function ImagesPage() {
     return () => window.clearTimeout(timer);
   }, [loadImages]);
 
+  async function searchHupunaImages(query = hupunaSearchQuery) {
+    const normalized = query.trim().slice(0, 200);
+    if (normalized.length < 2) {
+      setHupunaSearchError("Nhập ít nhất 2 ký tự để tìm ảnh trên Hupuna.");
+      return;
+    }
+    setHupunaSearchQuery(normalized);
+    setSearchingHupuna(true);
+    setHupunaSearchError(null);
+    setHupunaImages([]);
+    setSelectedHupunaImageUrl(null);
+    try {
+      const result = await callBe(SiteImageSearchSchema, `image-sources/site?q=${encodeURIComponent(normalized)}&limit=4`);
+      setHupunaImages(result.items);
+    } catch (cause) {
+      setHupunaSearchError(errorMessage(cause));
+    } finally {
+      setSearchingHupuna(false);
+    }
+  }
+
   async function suggestScenes(provider: "default" | "gemini" = "default") {
     setSuggesting(true);
     setError(null);
     setSuggestions([]);
-    setHupunaImages([]);
-    setSelectedHupunaImageUrl(null);
-    setSearchingHupuna(true);
-    setHupunaSearchError(null);
-    const siteSearch = callBe(SiteImageSearchSchema, `image-sources/site?q=${encodeURIComponent(topic.trim().slice(0, 200))}&limit=4`)
-      .then((result) => {
-        setHupunaImages(result.items);
-        setSelectedHupunaImageUrl(result.items[0]?.url ?? null);
-      })
-      .catch((cause) => setHupunaSearchError(errorMessage(cause)))
-      .finally(() => setSearchingHupuna(false));
+    setHupunaSearchQuery(topic.trim());
+    setReferencePickerOpen(false);
+    void searchHupunaImages(topic);
     try {
       const result = await callBe(ImageSuggestionsSchema, "images/suggestions", {
         method: "POST",
@@ -155,7 +171,6 @@ export default function ImagesPage() {
     } finally {
       setSuggesting(false);
     }
-    await siteSearch;
   }
 
   function encodePromptHeader(value: string) {
@@ -228,12 +243,16 @@ export default function ImagesPage() {
     }
   }
 
-  async function createSuggestedImage(suggestion: ImageSuggestion) {
+  async function createSuggestedImage(suggestion: ImageSuggestion, includeReference = true) {
     setLoading(true);
     setError(null);
     try {
-      const selectedImage = hupunaImages.find((image) => image.url === selectedHupunaImageUrl);
-      if (selectedImage) {
+      const selectedImage = includeReference ? hupunaImages.find((image) => image.url === selectedHupunaImageUrl) : undefined;
+      let reference: MuseExtensionReference | null = null;
+      if (includeReference && manualHupunaReference) {
+        if (!window.MuseExtension) throw new Error("Chưa thấy Muse Extension. Hãy cài Extension và tải lại trang.");
+        reference = await window.MuseExtension.fileToReference(manualHupunaReference);
+      } else if (selectedImage) {
         if (!window.MuseExtension) throw new Error("Chưa thấy Muse Extension. Hãy cài Extension và tải lại trang.");
         let referenceImage: z.infer<typeof SiteImageLookSchema>["images"][number] | undefined;
         for (const url of [...new Set([selectedImage.url, selectedImage.previewUrl])]) {
@@ -254,12 +273,15 @@ export default function ImagesPage() {
         for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
         const extension = referenceImage.mimeType === "image/jpeg" ? "jpg" : referenceImage.mimeType.split("/")[1];
         const file = new File([buffer], `hupuna-product-reference.${extension}`, { type: referenceImage.mimeType });
-        const reference = await window.MuseExtension.fileToReference(file);
-        const imagePrompt = `${MUSE_HUPUNA_REFERENCE_PROMPT}\n\nCảnh cần tạo: ${suggestion.description}`;
-        await createMuseImages(imagePrompt, 1, [reference]);
-      } else {
-        await createMuseImages(suggestion.description, 1);
+        reference = await window.MuseExtension.fileToReference(file);
       }
+      const referencePrompt = selectedImage
+        ? MUSE_HUPUNA_REFERENCE_PROMPT
+        : MUSE_HUPUNA_REFERENCE_PROMPT.replace("Ảnh Hupuna đính kèm", "Ảnh tham chiếu đính kèm");
+      const imagePrompt = reference
+        ? `${referencePrompt}\n\nCảnh cần tạo: ${suggestion.description}`
+        : suggestion.description;
+      await createMuseImages(imagePrompt, 1, reference ? [reference] : []);
     } catch (cause) {
       setImageProgress(null);
       setError(errorMessage(cause));
@@ -341,10 +363,13 @@ export default function ImagesPage() {
               disabled={suggesting || searchingHupuna}
               onChange={(event) => {
                 setTopic(event.target.value);
+                setHupunaSearchQuery(event.target.value);
                 setBrief("");
                 setSuggestions([]);
                 setHupunaImages([]);
                 setSelectedHupunaImageUrl(null);
+                setManualHupunaReference(null);
+                setReferencePickerOpen(false);
                 setHupunaSearchError(null);
               }}
               maxLength={2000}
@@ -352,62 +377,83 @@ export default function ImagesPage() {
             />
           </label>
           <div className="flex flex-wrap items-center gap-2">
-            <ModelPicker compact disabled={suggesting} />
-            <button className={primary} type="button" disabled={suggesting || loading || topic.trim().length < 3} onClick={() => void suggestScenes()}>
-              {suggesting ? "AI đang lên ý tưởng…" : "AI tạo brief và gợi ý cảnh ảnh"}
+            <ModelPicker compact disabled={suggesting || searchingHupuna} />
+            <button className={primary} type="button" disabled={suggesting || searchingHupuna || loading || topic.trim().length < 3} onClick={() => void suggestScenes()}>
+              {suggesting ? "AI đang lên ý tưởng…" : "Tạo gợi ý cảnh ảnh"}
             </button>
-            <button className={button} type="button" disabled={suggesting || loading || topic.trim().length < 3} onClick={() => void suggestScenes("gemini")}>
-              {suggesting ? "Gemini đang xử lý…" : "Chạy riêng bằng Gemini của tôi"}
+            <button className={button} type="button" disabled={suggesting || searchingHupuna || loading || topic.trim().length < 3} onClick={() => void suggestScenes("gemini")}>
+              {suggesting ? "Gemini đang xử lý…" : "Dùng Gemini riêng"}
             </button>
           </div>
-          {suggesting && <TaskLoading label="AI đang viết brief và đề xuất các cảnh ảnh…" />}
-          {searchingHupuna && <p className="text-sm text-muted" role="status">Đang tìm ảnh sản phẩm trên Hupuna…</p>}
-          {hupunaSearchError && <p className="text-sm text-warn">Không tìm được ảnh tham chiếu Hupuna: {hupunaSearchError}</p>}
-          {!searchingHupuna && !hupunaSearchError && suggestions.length > 0 && hupunaImages.length === 0 && (
-            <p className="text-sm text-muted">Không tìm thấy ảnh sản phẩm phù hợp trên Hupuna; bạn vẫn có thể tạo ảnh theo gợi ý.</p>
-          )}
-          {hupunaImages.length > 0 && (
-            <div className="flex flex-col gap-2" role="group" aria-label="Chọn ảnh Hupuna làm tham chiếu cho Muse">
-              <p className="text-sm font-medium">Chọn ảnh sản phẩm Hupuna làm tham chiếu</p>
-              <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                {hupunaImages.map((image) => {
-                  const selected = image.url === selectedHupunaImageUrl;
-                  return (
-                    <li key={image.url}>
-                      <button
-                        className={`flex w-full flex-col gap-2 rounded-lg border-2 p-2 text-left transition-colors ${selected ? "border-accent bg-raised" : "border-line bg-surface"}`}
-                        type="button"
-                        aria-pressed={selected}
-                        onClick={() => setSelectedHupunaImageUrl(image.url)}
-                      >
-                        <img className="aspect-square w-full rounded-md object-cover" src={image.previewUrl || image.url} alt={image.alt || image.name || image.product || "Ảnh sản phẩm Hupuna"} loading="lazy" />
-                        <span className="line-clamp-2 text-xs">{image.product || image.name || image.alt || "Ảnh sản phẩm Hupuna"}</span>
-                        <span className={`text-xs ${selected ? "text-accent" : "text-muted"}`}>{selected ? "Đang chọn làm tham chiếu" : "Chọn ảnh này"}</span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-              <p className="text-xs text-muted">Ảnh được chọn sẽ gửi kèm prompt sang Muse làm ảnh tham chiếu thật.</p>
-            </div>
-          )}
-          {brief && (
-            <div className="rounded-lg border border-line bg-surface p-3 text-sm">
-              <p className="mb-1 text-xs font-semibold text-muted">Brief do AI tạo</p>
-              <p>{brief}</p>
-            </div>
-          )}
-          {suggestions.length > 0 && (
-            <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-              {suggestions.map((suggestion, index) => (
-                <li key={`${suggestion.title}-${index}`} className="flex flex-col items-start gap-3 card">
-                  <div>
-                    <h3 className="font-semibold">{suggestion.title}</h3>
-                    <p className="mt-1 text-sm text-muted">{suggestion.description}</p>
-                  </div>
-                  <button className={button} type="button" disabled={loading || suggesting || searchingHupuna} onClick={() => void createSuggestedImage(suggestion)}>
-                    Tạo ảnh theo cảnh này
+          {suggesting && <TaskLoading label="Đang viết gợi ý cảnh ảnh…" />}
+          <section className="rounded-lg border border-line bg-raised p-3" aria-label="Ảnh tham chiếu">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-sm font-semibold">Ảnh tham chiếu</p>
+                <p className="text-xs text-muted">
+                  {searchingHupuna ? "Đang tìm trên Hupuna…" : manualHupunaReference ? `Đang dùng ảnh tải lên: ${manualHupunaReference.name}` : selectedHupunaImageUrl ? `Đang chọn: ${hupunaImages.find((image) => image.url === selectedHupunaImageUrl)?.product || hupunaImages.find((image) => image.url === selectedHupunaImageUrl)?.name || "Ảnh Hupuna"}` : hupunaImages.length ? `${hupunaImages.length} ảnh Hupuna tìm được · chưa chọn ảnh` : hupunaSearchError ? "Tìm ảnh bị lỗi · mở để thử lại" : hupunaSearchQuery.trim().length >= 2 ? "Không tìm thấy ảnh · mở để đổi từ khóa" : "Tùy chọn · chưa chọn ảnh tham chiếu"}
+                </p>
+              </div>
+              <div className="flex gap-2">
+                <button className={button} type="button" onClick={() => setReferencePickerOpen((open) => !open)}>
+                  {referencePickerOpen ? "Thu gọn" : hupunaImages.length ? `Chọn ảnh (${hupunaImages.length})` : "Tìm ảnh"}
+                </button>
+                {(selectedHupunaImageUrl || manualHupunaReference) && (
+                  <button className={button} type="button" onClick={() => { setSelectedHupunaImageUrl(null); setManualHupunaReference(null); }}>
+                    Bỏ chọn
                   </button>
+                )}
+              </div>
+            </div>
+            {referencePickerOpen && (
+              <div className="mt-3 flex flex-col gap-3 border-t border-line pt-3">
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+                  <label className="flex flex-1 flex-col gap-1.5 text-sm">
+                    Từ khóa tìm ảnh Hupuna
+                    <input className={field} value={hupunaSearchQuery} disabled={searchingHupuna} onChange={(event) => { setHupunaSearchQuery(event.target.value); setHupunaImages([]); setSelectedHupunaImageUrl(null); setHupunaSearchError(null); }} maxLength={200} placeholder="Ví dụ: hộp nắp gài" />
+                  </label>
+                  <button className={button} type="button" disabled={searchingHupuna || hupunaSearchQuery.trim().length < 2} onClick={() => void searchHupunaImages()}>
+                    {searchingHupuna ? "Đang tìm…" : "Tìm lại"}
+                  </button>
+                </div>
+                {hupunaSearchError && <p className="text-sm text-warn">Không tìm được ảnh: {hupunaSearchError}</p>}
+                {!searchingHupuna && !hupunaSearchError && hupunaSearchQuery.trim().length >= 2 && hupunaImages.length === 0 && <p className="text-sm text-muted">Không có ảnh phù hợp. Hãy đổi từ khóa hoặc tải ảnh lên.</p>}
+                {hupunaImages.length > 0 && (
+                  <ul className="flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Ảnh sản phẩm trên Hupuna">
+                    {hupunaImages.map((image) => {
+                      const selected = image.url === selectedHupunaImageUrl;
+                      const label = image.product || image.name || image.alt || "Ảnh sản phẩm Hupuna";
+                      return (
+                        <li key={image.url} className="w-24 shrink-0">
+                          <button className={`flex w-full flex-col gap-1 rounded-lg border-2 p-1.5 text-left ${selected ? "border-accent bg-surface" : "border-line bg-surface"}`} type="button" aria-pressed={selected} onClick={() => { setSelectedHupunaImageUrl(image.url); setManualHupunaReference(null); }}>
+                            <img className="aspect-square w-full rounded-md object-cover" src={image.previewUrl || image.url} alt={label} loading="lazy" />
+                            <span className="line-clamp-2 text-xs">{label}</span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+                <label className="flex flex-col gap-1.5 text-sm sm:max-w-sm">
+                  Tải ảnh tham chiếu của bạn
+                  <input className={field} type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => { const file = event.target.files?.[0] ?? null; setManualHupunaReference(file); if (file) setSelectedHupunaImageUrl(null); }} />
+                </label>
+              </div>
+            )}
+          </section>
+          {brief && <details className="rounded-lg border border-line bg-surface px-3 py-2 text-sm"><summary className="cursor-pointer font-medium">Xem brief</summary><p className="mt-2 text-muted">{brief}</p></details>}
+          {suggestions.length > 0 && (
+            <ul className="flex flex-col gap-2">
+              {suggestions.map((suggestion, index) => (
+                <li key={`${suggestion.title}-${index}`} className="flex flex-col gap-2 rounded-lg border border-line bg-surface p-3">
+                  <h3 className="text-sm font-semibold">{suggestion.title}</h3>
+                  <details className="text-sm text-muted"><summary className="cursor-pointer">Xem mô tả cảnh</summary><p className="mt-1">{suggestion.description}</p></details>
+                  <div className="flex flex-wrap gap-2">
+                    <button className={primary} type="button" disabled={loading || suggesting || searchingHupuna} onClick={() => void createSuggestedImage(suggestion)}>
+                      Tạo ảnh
+                    </button>
+                    {(selectedHupunaImageUrl || manualHupunaReference) && <button className={button} type="button" disabled={loading || suggesting || searchingHupuna} onClick={() => void createSuggestedImage(suggestion, false)}>Tạo không dùng tham chiếu</button>}
+                  </div>
                 </li>
               ))}
             </ul>

@@ -47,6 +47,7 @@ export default function ImagesPage() {
   const [checkingMuse, setCheckingMuse] = useState(false);
   const [imageProgress, setImageProgress] = useState<{ message: string; percent: number } | null>(null);
   const [editPrompts, setEditPrompts] = useState<Record<string, string>>({});
+  const [editReferenceFiles, setEditReferenceFiles] = useState<Record<string, File[]>>({});
   const [loading, setLoading] = useState(false);
   const [suggesting, setSuggesting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -208,13 +209,16 @@ export default function ImagesPage() {
       if (!window.MuseExtension) throw new Error("Chưa thấy Muse Extension. Hãy cài Extension và tải lại trang.");
       const response = await fetch(`/api/be/images/generated/${encodeURIComponent(image.id)}/original`, { cache: "no-store" });
       if (!response.ok) throw new Error("Không tải được ảnh gốc để chỉnh sửa.");
+      const additionalFiles = editReferenceFiles[image.id] ?? [];
+      if (additionalFiles.length > 3) throw new Error("Chỉ chọn tối đa 3 ảnh tham chiếu bổ sung.");
       const reference = await window.MuseExtension.fileToReference(await response.blob());
-      const imagePrompt = `Edit the attached image according to this request: ${editPrompt}. Preserve the product identity and all details not explicitly changed.`;
+      const additionalReferences = await Promise.all(additionalFiles.map((file) => window.MuseExtension!.fileToReference(file)));
+      const imagePrompt = `Edit the first attached image according to this request: ${editPrompt}. Use any remaining attached images as visual references. Preserve the product identity and all details not explicitly changed.`;
       setImageProgress({ message: "Đang gửi ảnh gốc tới Muse…", percent: 0 });
       const result = await window.MuseExtension.generateImage({
         prompt: imagePrompt,
         size: "1:1",
-        referenceImages: [reference],
+        referenceImages: [reference, ...additionalReferences],
         onProgress: (progress) => setImageProgress({ message: progress.message, percent: progress.percent ?? 0 }),
       });
       await saveMuseImage(result, `Chỉnh từ ảnh ${image.id}: ${editPrompt}`);
@@ -407,6 +411,30 @@ export default function ImagesPage() {
                       maxLength={2000}
                       placeholder="Ví dụ: đổi nền thành bàn gỗ sáng, giữ nguyên hình dáng và màu sản phẩm…"
                     />
+                  </label>
+                  <label className="flex flex-col gap-1.5 text-sm">
+                    Ảnh tham chiếu bổ sung (tối đa 3 ảnh)
+                    <input
+                      className={field}
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      multiple
+                      onChange={(event) => {
+                        const files = Array.from(event.target.files ?? []);
+                        if (files.length > 3) {
+                          setError("Chỉ chọn tối đa 3 ảnh tham chiếu bổ sung.");
+                          event.target.value = "";
+                          return;
+                        }
+                        setError(null);
+                        setEditReferenceFiles((current) => ({ ...current, [image.id]: files }));
+                      }}
+                    />
+                    {(editReferenceFiles[image.id]?.length ?? 0) > 0 && (
+                      <span className="text-xs text-muted">
+                        {editReferenceFiles[image.id].map((file) => file.name).join(", ")}
+                      </span>
+                    )}
                   </label>
                   <button className={button} type="button" disabled={loading || !(editPrompts[image.id] ?? "").trim()} onClick={() => void editImage(image)}>
                     Tạo phiên bản chỉnh sửa

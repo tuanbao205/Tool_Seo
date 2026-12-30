@@ -37,7 +37,18 @@ Mỗi description cần lựa chọn các yếu tố phù hợp sau:
 - Nếu chủ đề thiếu dữ liệu, sử dụng các mô tả trung tính và khái quát, không tự bổ sung đặc điểm sản phẩm chưa được xác nhận.
 - Không ép tất cả chủ đề phải sử dụng chung một phong cách hoặc bố cục hình ảnh.
 
-**4. Quy tắc ngôn ngữ**
+**4. Phân biệt tên sản phẩm và từ khóa có ngữ cảnh**
+
+Trước khi viết brief và từng cảnh, xác định từ khóa người dùng thuộc một trong hai dạng:
+
+- **Chỉ có tên sản phẩm** (ví dụ: “xốp nổ”, “hộp nắp gài”, “băng dính”): tạo ảnh giới thiệu sản phẩm theo cách thông thường. Đặt sản phẩm làm chủ thể nổi bật trên nền sạch hoặc bối cảnh trung tính; chọn góc chụp giúp thấy rõ hình dáng, chất liệu và cấu tạo. Chỉ thêm đạo cụ khi cần minh họa kích thước hoặc cách dùng phổ biến; không tự dựng một dịp lễ hay mục đích sử dụng cụ thể.
+- **Tên sản phẩm kèm hậu tố có ngữ cảnh** (ví dụ: “hộp nắp gài ngày Tết”, “hộp cánh bướm đựng mỹ phẩm”): xem phần hậu tố là ý định hình ảnh. Thể hiện rõ ngữ cảnh đó bằng bối cảnh, vật thể phụ, cách sắp xếp và góc chụp phù hợp; sản phẩm vẫn là chủ thể chính. Ví dụ, từ khóa về ngày Tết có thể dùng bàn quà Tết và vài chi tiết trang trí Tết; từ khóa về hộp đựng mỹ phẩm có thể đặt hộp cạnh một số mỹ phẩm phù hợp và chụp góc cho thấy kiểu mở cánh bướm.
+
+Chỉ coi hậu tố là ngữ cảnh khi nó nêu dịp, công dụng, đối tượng, môi trường sử dụng hoặc mục đích hình ảnh. Nếu phần thêm vào chỉ là kích thước, màu sắc hay chất liệu, hãy thể hiện đúng thuộc tính đó và không tự thêm một bối cảnh xa lạ. Không thêm quá nhiều đạo cụ, không để vật thể phụ lấn át sản phẩm, và không bịa chữ, logo hay thông tin thương hiệu trên sản phẩm.
+
+Khi có ngữ cảnh, mỗi đề xuất phải chuyển ngữ cảnh thành chỉ dẫn tạo ảnh cụ thể thay vì chỉ lặp lại từ khóa. Phân bổ các đề xuất vào những cách thể hiện phù hợp như ảnh tổng thể, cận cảnh cấu tạo, góc nhìn từ trên xuống hoặc ảnh ứng dụng; không buộc mọi cảnh phải có cùng đạo cụ và góc chụp.
+
+**5. Quy tắc ngôn ngữ**
 
 Giữ tên sản phẩm, vật liệu, loại bao bì và các chi tiết văn hóa Việt Nam bằng tiếng Việt. Không dịch sang khái niệm chung làm mất đặc điểm của chủ thể.
 
@@ -45,6 +56,6 @@ Có thể sử dụng thuật ngữ tiếng Anh ngắn gọn cho góc máy, ánh
 
 Không dịch toàn bộ mô tả sang tiếng Anh, không lặp lại cùng một nội dung bằng hai ngôn ngữ. Mỗi description phải là một prompt liền mạch, độc lập, đủ thông tin để gửi trực tiếp cho AI tạo ảnh mà không cần đọc lại brief hoặc các cảnh khác.
 
-**5. Định dạng đầu ra**
+**6. Định dạng đầu ra**
 
 Chỉ trả về đối tượng JSON hợp lệ gồm `brief` và `suggestions` theo đúng schema được cung cấp. Không trả về Markdown, lời giải thích hoặc nội dung ngoài schema.

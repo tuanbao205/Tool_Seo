@@ -24,8 +24,33 @@ const ImageSuggestionsSchema = z.object({
   brief: z.string(),
   suggestions: z.array(z.object({ title: z.string(), description: z.string() })).min(3).max(6),
 });
+const SiteImageSearchSchema = z.object({
+  items: z.array(z.object({
+    url: z.string(),
+    previewUrl: z.string(),
+    name: z.string(),
+    alt: z.string(),
+    product: z.string().nullable(),
+    pageUrl: z.string().nullable(),
+  })),
+});
+const SiteImageLookSchema = z.object({
+  images: z.array(z.object({
+    url: z.string(),
+    mimeType: z.string().optional(),
+    data: z.string().optional(),
+    error: z.string().optional(),
+  })),
+});
 type ImageRecord = z.infer<typeof ImageRecordSchema>;
 type ImageSuggestion = z.infer<typeof ImageSuggestionsSchema>["suggestions"][number];
+type HupunaImage = z.infer<typeof SiteImageSearchSchema>["items"][number];
+
+const MUSE_HUPUNA_REFERENCE_PROMPT = `Ảnh Hupuna đính kèm chỉ là tham chiếu cấu trúc, không sao chép thiết kế gốc. Chỉ giữ loại sản phẩm, cấu trúc, tỉ lệ, chất liệu và cách mở nắp/ngăn; linh hoạt thay đổi màu sắc, họa tiết, vật phẩm và bối cảnh để tạo thiết kế mới, không làm quá giống ảnh tham chiếu. Nếu người dùng chỉ định tên, logo, màu hoặc chủ đề thì làm đúng theo chỉ định; nếu không, tự chọn thiết kế phù hợp nhưng không bịa chữ nhỏ hoặc thông tin thương hiệu khó đọc.
+
+Nếu sản phẩm là hộp hoặc bao bì có ngăn chứa, sắp xếp vật phẩm phù hợp gọn đẹp theo từng ngăn, cố định khít trong khay định hình có hốc ôm sát từng vật phẩm và thêm đai giữ khi cần. Nếu sản phẩm không có ngăn chứa, không tự thêm hộp, khay hoặc vật phẩm bên trong. Thêm bối cảnh có bề mặt đặt sản phẩm, vải và đạo cụ tự nhiên ở rìa khung hình khi phù hợp với cảnh; giữ bố cục cân đối, không để nền trống hoặc sản phẩm lệch hẳn sang một bên.
+
+Giữ tên sản phẩm, vật liệu, bao bì và chi tiết văn hóa Việt Nam bằng tiếng Việt. Chỉ dùng tiếng Anh ngắn gọn cho góc máy, ánh sáng, bố cục hoặc độ sâu trường ảnh khi hữu ích; không dịch toàn bộ mô tả hoặc lặp ý bằng hai ngôn ngữ. Photorealistic commercial photograph, muted natural colours, realistic material texture, soft natural light and shadows, clean editorial composition, no oversaturation, no 3D-render look, no watermark. Hãy trả ảnh được tạo dưới dạng tệp ảnh đính kèm trong chat, không chỉ mô tả bằng văn bản.`;
 
 export default function ImagesPage() {
   const [prompt, setPrompt] = useState("");
@@ -34,6 +59,10 @@ export default function ImagesPage() {
   const [count, setCount] = useState(1);
   const [referenceFiles, setReferenceFiles] = useState<File[]>([]);
   const [suggestions, setSuggestions] = useState<ImageSuggestion[]>([]);
+  const [hupunaImages, setHupunaImages] = useState<HupunaImage[]>([]);
+  const [selectedHupunaImageUrl, setSelectedHupunaImageUrl] = useState<string | null>(null);
+  const [searchingHupuna, setSearchingHupuna] = useState(false);
+  const [hupunaSearchError, setHupunaSearchError] = useState<string | null>(null);
   const [imagePage, setImagePage] = useState<z.infer<typeof ImageListSchema> | null>(null);
   const [imagePageSize, setImagePageSize] = useState(12);
   const [imageOffset, setImageOffset] = useState(0);
@@ -102,6 +131,17 @@ export default function ImagesPage() {
     setSuggesting(true);
     setError(null);
     setSuggestions([]);
+    setHupunaImages([]);
+    setSelectedHupunaImageUrl(null);
+    setSearchingHupuna(true);
+    setHupunaSearchError(null);
+    const siteSearch = callBe(SiteImageSearchSchema, `image-sources/site?q=${encodeURIComponent(topic.trim().slice(0, 200))}&limit=4`)
+      .then((result) => {
+        setHupunaImages(result.items);
+        setSelectedHupunaImageUrl(result.items[0]?.url ?? null);
+      })
+      .catch((cause) => setHupunaSearchError(errorMessage(cause)))
+      .finally(() => setSearchingHupuna(false));
     try {
       const result = await callBe(ImageSuggestionsSchema, "images/suggestions", {
         method: "POST",
@@ -115,6 +155,7 @@ export default function ImagesPage() {
     } finally {
       setSuggesting(false);
     }
+    await siteSearch;
   }
 
   function encodePromptHeader(value: string) {
@@ -191,7 +232,34 @@ export default function ImagesPage() {
     setLoading(true);
     setError(null);
     try {
-      await createMuseImages(suggestion.description, 1);
+      const selectedImage = hupunaImages.find((image) => image.url === selectedHupunaImageUrl);
+      if (selectedImage) {
+        if (!window.MuseExtension) throw new Error("Chưa thấy Muse Extension. Hãy cài Extension và tải lại trang.");
+        let referenceImage: z.infer<typeof SiteImageLookSchema>["images"][number] | undefined;
+        for (const url of [...new Set([selectedImage.url, selectedImage.previewUrl])]) {
+          const looked = await callBe(SiteImageLookSchema, "image-sources/look", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ urls: [url] }),
+          });
+          referenceImage = looked.images.find((image) => image.data && image.mimeType);
+          if (referenceImage) break;
+        }
+        if (!referenceImage?.data || !referenceImage.mimeType) {
+          throw new Error("Không tải được ảnh Hupuna đã chọn. Hãy chọn ảnh khác rồi thử lại.");
+        }
+        const binary = atob(referenceImage.data);
+        const buffer = new ArrayBuffer(binary.length);
+        const bytes = new Uint8Array(buffer);
+        for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+        const extension = referenceImage.mimeType === "image/jpeg" ? "jpg" : referenceImage.mimeType.split("/")[1];
+        const file = new File([buffer], `hupuna-product-reference.${extension}`, { type: referenceImage.mimeType });
+        const reference = await window.MuseExtension.fileToReference(file);
+        const imagePrompt = `${MUSE_HUPUNA_REFERENCE_PROMPT}\n\nCảnh cần tạo: ${suggestion.description}`;
+        await createMuseImages(imagePrompt, 1, [reference]);
+      } else {
+        await createMuseImages(suggestion.description, 1);
+      }
     } catch (cause) {
       setImageProgress(null);
       setError(errorMessage(cause));
@@ -270,10 +338,14 @@ export default function ImagesPage() {
             <input
               className={field}
               value={topic}
+              disabled={suggesting || searchingHupuna}
               onChange={(event) => {
                 setTopic(event.target.value);
                 setBrief("");
                 setSuggestions([]);
+                setHupunaImages([]);
+                setSelectedHupunaImageUrl(null);
+                setHupunaSearchError(null);
               }}
               maxLength={2000}
               placeholder="Ví dụ: khay xốp PE định hình"
@@ -289,6 +361,36 @@ export default function ImagesPage() {
             </button>
           </div>
           {suggesting && <TaskLoading label="AI đang viết brief và đề xuất các cảnh ảnh…" />}
+          {searchingHupuna && <p className="text-sm text-muted" role="status">Đang tìm ảnh sản phẩm trên Hupuna…</p>}
+          {hupunaSearchError && <p className="text-sm text-warn">Không tìm được ảnh tham chiếu Hupuna: {hupunaSearchError}</p>}
+          {!searchingHupuna && !hupunaSearchError && suggestions.length > 0 && hupunaImages.length === 0 && (
+            <p className="text-sm text-muted">Không tìm thấy ảnh sản phẩm phù hợp trên Hupuna; bạn vẫn có thể tạo ảnh theo gợi ý.</p>
+          )}
+          {hupunaImages.length > 0 && (
+            <div className="flex flex-col gap-2" role="group" aria-label="Chọn ảnh Hupuna làm tham chiếu cho Muse">
+              <p className="text-sm font-medium">Chọn ảnh sản phẩm Hupuna làm tham chiếu</p>
+              <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                {hupunaImages.map((image) => {
+                  const selected = image.url === selectedHupunaImageUrl;
+                  return (
+                    <li key={image.url}>
+                      <button
+                        className={`flex w-full flex-col gap-2 rounded-lg border-2 p-2 text-left transition-colors ${selected ? "border-accent bg-raised" : "border-line bg-surface"}`}
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() => setSelectedHupunaImageUrl(image.url)}
+                      >
+                        <img className="aspect-square w-full rounded-md object-cover" src={image.previewUrl || image.url} alt={image.alt || image.name || image.product || "Ảnh sản phẩm Hupuna"} loading="lazy" />
+                        <span className="line-clamp-2 text-xs">{image.product || image.name || image.alt || "Ảnh sản phẩm Hupuna"}</span>
+                        <span className={`text-xs ${selected ? "text-accent" : "text-muted"}`}>{selected ? "Đang chọn làm tham chiếu" : "Chọn ảnh này"}</span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+              <p className="text-xs text-muted">Ảnh được chọn sẽ gửi kèm prompt sang Muse làm ảnh tham chiếu thật.</p>
+            </div>
+          )}
           {brief && (
             <div className="rounded-lg border border-line bg-surface p-3 text-sm">
               <p className="mb-1 text-xs font-semibold text-muted">Brief do AI tạo</p>
@@ -303,7 +405,7 @@ export default function ImagesPage() {
                     <h3 className="font-semibold">{suggestion.title}</h3>
                     <p className="mt-1 text-sm text-muted">{suggestion.description}</p>
                   </div>
-                  <button className={button} type="button" disabled={loading || suggesting} onClick={() => void createSuggestedImage(suggestion)}>
+                  <button className={button} type="button" disabled={loading || suggesting || searchingHupuna} onClick={() => void createSuggestedImage(suggestion)}>
                     Tạo ảnh theo cảnh này
                   </button>
                 </li>

@@ -93,7 +93,8 @@ class ArticleFromOutline(Camel):
     slug: str = Field(default="", max_length=120)
     custom_prompt: str = Field(default="", max_length=25000)
     custom_prompt_mode: Literal["blend", "strict"] = "blend"
-    custom_research: str = Field(default="", max_length=20000)
+    custom_research: str = Field(default="", max_length=40000)
+    content_source_ids: list[str] = Field(default_factory=list, max_length=10)
     reference_urls: list[str] = Field(default_factory=list, max_length=5)
     facts: str = Field(default="", max_length=4000)
     notes: str = Field(default="", max_length=2000)
@@ -540,6 +541,7 @@ def create_from_outline(request: Request, body: ArticleFromOutline, user: str = 
         "custom_prompt": body.custom_prompt.strip(),
         "custom_prompt_mode": body.custom_prompt_mode,
         "custom_research": combined_research,
+        "content_source_ids": _lines(body.content_source_ids)[:10],
         "competitor_run_id": None,
         "source_url": None,
         "target_site_id": target_site_id,

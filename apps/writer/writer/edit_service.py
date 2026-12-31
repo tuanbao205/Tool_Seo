@@ -313,8 +313,10 @@ class EditService(DraftService):
             eligible_by_section = (
                 {index: targets for index in parts} if targets_by_section is None else targets_by_section
             )
+            max_int = 8 if (article.get("custom_prompt") or "").strip() else 5
             deterministic = check_picks(
                 deterministic_picks(parts, eligible_by_section), parts, targets, existing,
+                max_internal=max_int,
                 targets_by_section=targets_by_section,
             )
             selected_urls = {target.url for _, target in deterministic}
@@ -363,7 +365,7 @@ class EditService(DraftService):
             can_call_ai = any(
                 per_section.get(index, 0) < 2
                 and ((target.kind == "external" and counts["external"] < 2)
-                     or (target.kind != "external" and counts["internal"] < 5))
+                     or (target.kind != "external" and counts["internal"] < max_int))
                 for index, section in candidates_by_section.items()
                 for target in section
             )
@@ -403,6 +405,7 @@ class EditService(DraftService):
                     picks = []  # Link khớp tên trang không cần AI, vẫn dùng được.
                 ai_pairs = check_picks(
                     picks, parts, remaining_targets, base_links,
+                    max_internal=max_int,
                     targets_by_section=remaining_by_section,
                 )
 

@@ -9,10 +9,13 @@ from urllib.parse import urljoin, urlparse
 
 import httpx
 
+from pydantic import BaseModel, Field
+
 from writer.complete import fill_internal_links
 from writer.context import safe, tagged
 from writer.errors import ApiError
 from writer.keywords import deaccent
+from writer.llm import LlmError
 from writer.models import OutlineDoc
 from writer.outline_service import dump
 from writer.outside import add_outside_link, external_targets
@@ -26,13 +29,17 @@ MAX_REF_URLS = 5
 MAX_REF_CHARS_PER_URL = 4500
 
 _MD_HEADING = re.compile(r"^\s*(#{1,4})\s+(.+?)\s*#*\s*$")
-_TAG_HEADING = re.compile(r"^\s*(?:\*{1,2})?(?:H([1-4]))(?:\*{1,2})?\s*[:\-–—\.]\s*(.+?)\s*$", re.IGNORECASE)
-_SUB_NUMBERED = re.compile(r"^\s*\d+\.\d+(?:\.\d+)?[.)]?\s+(.+?)\s*$")
-_ROMAN_HEADING = re.compile(r"^\s*[IVXLCDM]+[.)]\s+(.+?)\s*$")
-_TOP_NUMBERED = re.compile(r"^\s*\d+[.)]\s+(.+?)\s*$")
+_TAG_HEADING = re.compile(r"^\s*(?:\*{1,2}|_{1,2})?(?:H([1-4]))(?:\*{1,2}|_{1,2})?\s*[:\-–—\.]\s*(.+?)\s*$", re.IGNORECASE)
+_SUB_NUMBERED = re.compile(r"^\s*(?:\*{1,2})?\d+\.\d+(?:\.\d+)?[.)]?\s+(.+?)\s*$")
+_ROMAN_HEADING = re.compile(r"^\s*(?:\*{1,2})?[IVXLCDM]+[.)]\s+(.+?)\s*$")
+_TOP_NUMBERED = re.compile(r"^\s*(?:\*{1,2})?\d+[.)]\s+(.+?)\s*$")
 _BULLET = re.compile(r"^\s*[-*•+–—]\s+(.+?)\s*$")
 _META_LINE = re.compile(
-    r"^\s*(?:\*{1,2})?(title(?:\s*seo)?|meta(?:\s*description)?|mô tả|slug|đường dẫn|sapo|mở bài)(?:\*{1,2})?\s*[:\-]\s*(.+?)\s*$",
+    r"^\s*(?:\*{1,2}|_{1,2})?(title(?:\s*seo)?|meta(?:\s*description)?|mô tả|slug|đường dẫn|sapo|mở bài)(?:\*{1,2}|_{1,2})?\s*[:\-]\s*(.+?)\s*$",
+    re.IGNORECASE,
+)
+_WORD_RANGE_PAREN = re.compile(
+    r"[\(\[]\s*(?:~|khoảng\s*)?(\d{2,4})\s*(?:[-–—]\s*(\d{2,4}))?\s*(?:từ|words?)\b[^\)\]]*[\)\]]",
     re.IGNORECASE,
 )
 _WORD_RANGE = re.compile(r"[\(\[]?\s*(?:~|khoảng\s*)?(\d{2,4})\s*(?:[-–—]\s*(\d{2,4}))?\s*(?:từ|words?)\s*[\)\]]?", re.IGNORECASE)
@@ -53,19 +60,26 @@ def slugify_vi(text: str) -> str:
     return slug[:60] or "bai-viet-seo"
 
 
+def _clean_md_bold(text: str) -> str:
+    """Strips Markdown bold/italic wrappers and stray leading/trailing `*`/`_` markers from headings and meta fields."""
+    cleaned = re.sub(r"\*\*(.+?)\*\*", r"\1", text.strip())
+    cleaned = re.sub(r"__(.+?)__", r"\1", cleaned)
+    cleaned = re.sub(r"^[\*_]+\s*|\s*[\*_]+$", "", cleaned)
+    return cleaned.strip()
+
+
 def _strip_word_hint(text: str) -> tuple[str, int | None]:
-    match = _WORD_RANGE.search(text)
+    match = _WORD_RANGE_PAREN.search(text)
+    pattern = _WORD_RANGE_PAREN if match else _WORD_RANGE
     if not match:
-        return text.strip(), None
+        match = _WORD_RANGE.search(text)
+    if not match:
+        return _clean_md_bold(text), None
     low = int(match.group(1))
     high = int(match.group(2)) if match.group(2) else low
     avg = round((low + high) / 2 / 10) * 10
-    cleaned = (_WORD_RANGE.sub("", text)).strip(" -–—:;,.")
+    cleaned = _clean_md_bold(pattern.sub("", text).strip(" -–—:;,."))
     return cleaned, max(40, min(avg, 1200))
-
-
-def _clean_md_bold(text: str) -> str:
-    return re.sub(r"^\*\*(.+)\*\*$", r"\1", text.strip()).strip()
 
 
 def parse_outline_text(raw: str, focus_keyword: str, target_words: int = 1500) -> dict:
@@ -318,7 +332,133 @@ def parse_outline_text(raw: str, focus_keyword: str, target_words: int = 1500) -
         "sapoNote": sapo_note,
         "briefNotes": "\n".join(brief_notes).strip(),
         "briefNoteTitles": brief_note_titles,
+        "hasExplicitTitle": bool(title),
+        "hasExplicitMeta": bool(meta),
     }
+
+
+_PROMPT_SECONDARY_RE = re.compile(
+    r"^\s*(?:[-*•]\s*)?(?:\*{1,2})?(?:keyword\s+phụ|từ\s+khóa\s+phụ|long[\s-]*tail\s+keywords?)(?:\*{1,2})?\s*[:\-]\s*(.+?)\s*$",
+    re.IGNORECASE,
+)
+_PROMPT_SEMANTIC_RE = re.compile(
+    r"^\s*(?:[-*•]\s*)?(?:\*{1,2})?(?:semantic\s+keywords?|lsi(?:\s*/\s*related)?\s+keywords?|related\s+keywords?)(?:\*{1,2})?\s*[:\-]\s*(.+?)\s*$",
+    re.IGNORECASE,
+)
+_PROMPT_LINK_SECTION_RE = re.compile(
+    r"^\s*(?:#{1,4}\s*|\*{1,2})?(?:\d+[.)]\s*)?(?:yêu\s+cầu\s+)?(?:internal\s+link|liên\s+kết\s+nội\s+bộ)\b",
+    re.IGNORECASE,
+)
+_PROMPT_ANY_HEADING_RE = re.compile(r"^\s*(?:#{1,4}\s+|\*{2}\s*\d+[.)]|\d+[.)]\s+[A-ZÀ-Ỹ])")
+
+
+def _split_kw_list(raw: str) -> list[str]:
+    out: list[str] = []
+    for part in re.split(r"[,;|\n]+", raw):
+        cleaned = _clean_md_bold(part).strip(" .;:•-*")
+        if 2 <= len(cleaned) <= 90 and len(cleaned.split()) <= 10:
+            out.append(cleaned)
+    return out
+
+
+def extract_prompt_signals(prompt_text: str) -> dict[str, list[str]]:
+    """Extracts secondary keywords, semantic/LSI terms, and requested internal-link topics from a structured user Prompt."""
+    secondary: list[str] = []
+    semantic: list[str] = []
+    link_hints: list[str] = []
+    in_links = False
+
+    for line in (prompt_text or "").replace("\r\n", "\n").split("\n"):
+        stripped = line.strip()
+        if not stripped:
+            continue
+        if m_sec := _PROMPT_SECONDARY_RE.match(stripped):
+            secondary.extend(_split_kw_list(m_sec.group(1)))
+            in_links = False
+            continue
+        if m_sem := _PROMPT_SEMANTIC_RE.match(stripped):
+            semantic.extend(_split_kw_list(m_sem.group(1)))
+            in_links = False
+            continue
+        if _PROMPT_LINK_SECTION_RE.match(stripped):
+            in_links = True
+            continue
+        if in_links:
+            if _PROMPT_ANY_HEADING_RE.match(stripped):
+                in_links = False
+                continue
+            if m_bul := _BULLET.match(stripped):
+                item = _clean_md_bold(m_bul.group(1)).strip(" .;:—–-")
+                # Keep short page/product names (avoid long instruction sentences).
+                if item and 2 <= len(item.split()) <= 8 and not re.search(r"^(?:ưu tiên|anchor|không|chèn|tránh)\b", item, re.IGNORECASE):
+                    link_hints.append(item)
+
+    def dedup(items: list[str], limit: int) -> list[str]:
+        seen: set[str] = set()
+        res: list[str] = []
+        for item in items:
+            key = item.casefold()
+            if key not in seen:
+                seen.add(key)
+                res.append(item)
+                if len(res) >= limit:
+                    break
+        return res
+
+    return {
+        "secondary": dedup(secondary, 25),
+        "semantic": dedup(semantic, 30),
+        "internal_link_hints": dedup(link_hints, 20),
+    }
+
+
+class _SeoMetaOutput(BaseModel):
+    title: str = Field(min_length=15, max_length=90)
+    meta: str = Field(min_length=60, max_length=200)
+
+
+def generate_seo_meta_for_outline(
+    llm,
+    focus: str,
+    h1: str,
+    sections: list[dict],
+    custom_prompt: str,
+    *,
+    satellite: bool = False,
+) -> tuple[str, str] | None:
+    """Generates a proper 50-60 char SEO Title and 140-160 char Meta Description honoring the user's Prompt."""
+    headings = "\n".join(f"- H{s.get('level', 2)}: {s.get('heading', '')}" for s in sections[:12])
+    brand_note = (
+        'Tuyệt đối KHÔNG nhắc từ "Hupuna" vì đây là website vệ tinh.'
+        if satellite
+        else "Bám sát thương hiệu và mục tiêu thương mại nêu trong Prompt."
+    )
+    sys_text = (
+        "Bạn là chuyên gia SEO Onpage tiếng Việt. Hãy viết đúng 1 SEO Title (50–60 ký tự, chứa từ khóa chính) "
+        "và 1 Meta Description (140–160 ký tự, chứa từ khóa chính, rõ giá trị/chuyển đổi) "
+        f"bám sát dàn ý và Prompt của người biên tập. {brand_note} "
+        'Chỉ trả JSON {"title":"...","meta":"..."}, không markdown, không dấu **.'
+    )
+    question = (
+        f"Từ khóa chính: {focus}\n"
+        f"H1: {h1}\n"
+        f"Các mục chính:\n{headings}\n\n"
+        f"Prompt của người biên tập:\n{custom_prompt[:3500]}"
+    )
+    try:
+        out = llm.json_call(
+            "outline",
+            Prompt("custom-seo-meta", sys_text, prompt_version(sys_text)),
+            [],
+            question,
+            _SeoMetaOutput,
+            400,
+        )
+        title = _clean_md_bold(out.title)[:90]
+        meta = _clean_md_bold(out.meta)[:165]
+        return (title, meta) if title and meta else None
+    except (LlmError, ValueError, Exception):
+        return None
 
 
 def fetch_external_references(urls: list[str]) -> tuple[str, list[dict]]:

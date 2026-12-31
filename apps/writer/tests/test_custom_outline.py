@@ -2,7 +2,12 @@
 
 from fakes import HEADERS
 
-from writer.custom_outline import _extract_article_from_markdown, _split_markdown_by_sections, parse_outline_text
+from writer.custom_outline import (
+    _extract_article_from_markdown,
+    _split_markdown_by_sections,
+    extract_prompt_signals,
+    parse_outline_text,
+)
 
 
 def test_extract_article_from_direct_prompt_markdown():
@@ -103,6 +108,82 @@ def test_parse_brief_separates_internal_link_and_ratio_meta_sections():
     assert "Chiến lược Internal Link" in parsed["briefNoteTitles"]
     assert "Tỷ trọng nội dung" in parsed["briefNoteTitles"]
     assert "Hộp carton nắp đối" in parsed["briefNotes"]
+
+
+def test_parse_bold_headings_and_word_hint_notes_cleanly():
+    raw = """
+    **Title SEO: Băng dính đóng gói giá xưởng**
+    **H1: Băng dính**
+    **H2: Bảng giá băng dính các loại tại Hupuna ** (180 từ)
+    **H2: Các loại băng dính đóng gói tại Hupuna (40 từ dẫn)**
+    **H3: Băng dính trắng trong, vàng đục và vàng chanh (140 từ)**
+    """
+    parsed = parse_outline_text(raw, "Băng dính", 1400)
+    assert parsed["titles"][0] == "Băng dính đóng gói giá xưởng"
+    assert parsed["h1"] == "Băng dính"
+    assert [s["heading"] for s in parsed["sections"]] == [
+        "Bảng giá băng dính các loại tại Hupuna",
+        "Các loại băng dính đóng gói tại Hupuna",
+        "Băng dính trắng trong, vàng đục và vàng chanh",
+    ]
+    assert [s["targetWords"] for s in parsed["sections"]] == [180, 40, 140]
+
+
+def test_extract_prompt_signals_parses_keywords_and_internal_links():
+    prompt = """
+    ### 3. Yêu cầu tối ưu từ khóa
+    **Keyword chính:** Băng dính.
+    **Keyword phụ:** Băng keo, cuộn băng dính, băng dính đóng hàng, giá băng dính.
+    **Semantic Keywords:** Màng OPP, màng BOPP, keo Acrylic, độ bám dính, micron.
+    **Long-tail Keywords:** Băng dính đóng hàng giá tốt, băng dính in logo theo yêu cầu.
+    **LSI/Related Keywords:** Thùng carton, hộp carton, màng PE.
+
+    ### 7. Yêu cầu Internal Link
+    Chèn internal link tự nhiên đến các trang liên quan:
+    - Băng dính trắng trong.
+    - Băng dính vàng đục.
+    - Dụng cụ cắt băng dính.
+    - Thùng carton.
+
+    Ưu tiên liên kết đến trang sản phẩm có liên quan trực tiếp.
+
+    ### 8. Yêu cầu chuyển đổi
+    - CTA rõ ràng.
+    """
+    sig = extract_prompt_signals(prompt)
+    assert "Băng keo" in sig["secondary"]
+    assert "băng dính đóng hàng" in sig["secondary"]
+    assert "Băng dính đóng hàng giá tốt" in sig["secondary"]
+    assert "Màng OPP" in sig["semantic"]
+    assert "Thùng carton" in sig["semantic"]
+    assert sig["internal_link_hints"] == [
+        "Băng dính trắng trong",
+        "Băng dính vàng đục",
+        "Dụng cụ cắt băng dính",
+        "Thùng carton",
+    ]
+
+
+def test_custom_prompt_placed_last_and_auto_write_untouched(store, be, llm):
+    from writer.draft_service import DraftService
+
+    svc = DraftService(store, be, llm)
+    doc = {
+        "outline": {"reader": "", "articleGoal": "", "sections": []},
+        "brief": {"hasContactChannel": False, "lockedHeadings": [], "keywordSet": {}},
+    }
+    auto_article = {
+        "id": 1, "focus_keyword": "hộp carton", "secondary": [], "questions": [],
+        "intent": "commercial", "intents": ["commercial"], "intent_layout": "blocks",
+        "page_type": "blog", "notes": "", "facts": "", "style": {}, "custom_prompt": "",
+    }
+    auto_cached = svc._cached(auto_article, doc)
+    assert not any("<yeu_cau_prompt_rieng>" in b for b in auto_cached)
+
+    custom_article = {**auto_article, "custom_prompt": "Viết theo phong cách danh mục sản phẩm.", "custom_prompt_mode": "strict"}
+    custom_cached = svc._cached(custom_article, doc)
+    assert "<yeu_cau_prompt_rieng>" in custom_cached[-1]
+    assert "MỨC ƯU TIÊN CAO NHẤT" in custom_cached[-1]
 
 
 def test_parse_markdown_and_plain_lines_outlines():

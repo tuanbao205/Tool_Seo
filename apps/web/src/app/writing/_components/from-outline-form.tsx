@@ -145,7 +145,7 @@ export function FromOutlineForm() {
           meta: customMeta.trim(),
           slug: customSlug.trim(),
           customPrompt: customPrompt.trim(),
-          customPromptMode: "blend",
+          customPromptMode: hasPrompt ? "strict" : "blend",
           customResearch: customResearch.trim(),
           referenceUrls: refUrls,
           facts: facts.trim(),

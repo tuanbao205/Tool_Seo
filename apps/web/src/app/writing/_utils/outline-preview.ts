@@ -20,12 +20,13 @@ export type OutlinePreviewData = {
 };
 
 const MD_HEADING = /^\s*(#{1,4})\s+(.+?)\s*#*\s*$/;
-const TAG_HEADING = /^\s*(?:\*{1,2})?H([1-4])(?:\*{1,2})?\s*[:\-–—.]\s*(.+?)\s*$/i;
-const SUB_NUMBERED = /^\s*\d+\.\d+(?:\.\d+)?[.)]?\s+(.+?)\s*$/;
-const ROMAN_HEADING = /^\s*[IVXLCDM]+[.)]\s+(.+?)\s*$/;
-const TOP_NUMBERED = /^\s*\d+[.)]\s+(.+?)\s*$/;
+const TAG_HEADING = /^\s*(?:\*{1,2}|_{1,2})?H([1-4])(?:\*{1,2}|_{1,2})?\s*[:\-–—.]\s*(.+?)\s*$/i;
+const SUB_NUMBERED = /^\s*(?:\*{1,2})?\d+\.\d+(?:\.\d+)?[.)]?\s+(.+?)\s*$/;
+const ROMAN_HEADING = /^\s*(?:\*{1,2})?[IVXLCDM]+[.)]\s+(.+?)\s*$/;
+const TOP_NUMBERED = /^\s*(?:\*{1,2})?\d+[.)]\s+(.+?)\s*$/;
 const BULLET = /^\s*[-*•+–—]\s+(.+?)\s*$/;
-const META_LINE = /^\s*(?:\*{1,2})?(title(?:\s*seo)?|meta(?:\s*description)?|mô tả|slug|đường dẫn|sapo|mở bài)(?:\*{1,2})?\s*[:\-]\s*(.+?)\s*$/i;
+const META_LINE = /^\s*(?:\*{1,2}|_{1,2})?(title(?:\s*seo)?|meta(?:\s*description)?|mô tả|slug|đường dẫn|sapo|mở bài)(?:\*{1,2}|_{1,2})?\s*[:\-]\s*(.+?)\s*$/i;
+const WORD_RANGE_PAREN = /[\(\[]\s*(?:~|khoảng\s*)?(\d{2,4})\s*(?:[-–—]\s*(\d{2,4}))?\s*(?:từ|words?)\b[^\)\]]*[\)\]]/i;
 const WORD_RANGE = /[\(\[]?\s*(?:~|khoảng\s*)?(\d{2,4})\s*(?:[-–—]\s*(\d{2,4}))?\s*(?:từ|words?)\s*[\)\]]?/i;
 const FAQ_TITLE = /^(?:faq|câu hỏi thường gặp|hỏi đáp|giải đáp thắc mắc)\b/i;
 const BRIEF_META_SECTION =
@@ -33,16 +34,24 @@ const BRIEF_META_SECTION =
 const PURE_PERCENT = /^\d{1,3}(?:[.,]\d+)?\s*%$/;
 
 function cleanBold(text: string): string {
-  return text.trim().replace(/^\*\*(.+)\*\*$/, "$1").trim();
+  return text
+    .trim()
+    .replace(/\*\*(.+?)\*\*/g, "$1")
+    .replace(/__(.+?)__/g, "$1")
+    .replace(/^[*_]+\s*|\s*[*_]+$/g, "")
+    .trim();
 }
 
 function stripWordHint(raw: string): { text: string; words: number | null } {
-  const m = raw.match(WORD_RANGE);
-  if (!m) return { text: raw.trim(), words: null };
+  const mParen = raw.match(WORD_RANGE_PAREN);
+  const m = mParen ?? raw.match(WORD_RANGE);
+  if (!m) return { text: cleanBold(raw), words: null };
   const low = Number(m[1]);
   const high = m[2] ? Number(m[2]) : low;
   const avg = Math.round(((low + high) / 2) / 10) * 10;
-  const cleaned = raw.replace(WORD_RANGE, "").replace(/^[\s\-–—:;,.]+|[\s\-–—:;,.]+$/g, "");
+  const cleaned = cleanBold(
+    raw.replace(mParen ? WORD_RANGE_PAREN : WORD_RANGE, "").replace(/^[\s\-–—:;,.]+|[\s\-–—:;,.]+$/g, ""),
+  );
   return { text: cleaned, words: Math.max(40, Math.min(avg, 1200)) };
 }
 

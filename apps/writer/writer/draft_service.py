@@ -34,7 +34,7 @@ from writer.refine import apply_edits
 from writer.outline_service import current_outline, dump
 from writer.outside import add_outside_link, external_targets
 from writer.parts import INTRO, Part, assemble, clean_text, ends_midway, heading_of, make_part, other_headings, page_titles, parts_of, spelled_figures
-from writer.prompts import load_prompt, writing_rule_packet
+from writer.prompts import Prompt, load_prompt, prompt_version, writing_rule_packet
 from writer.site_brand import is_satellite_article, satellite_brand_block
 from writer.site_pages import SitePages
 from writer.sse import event
@@ -190,8 +190,38 @@ def digits_note(spelled: str) -> str:
             'phần trăm, ngày tháng, năm và số hiệu văn bản bằng chữ số đúng như trong "Phải nói", ví dụ 60%, 12/8/2026, năm 2030.')
 
 
+def _custom_prompt_system(task: str, has_satellite_rule: bool) -> Prompt:
+    """Dedicated system prompt used ONLY when the editor supplied a custom Prompt (leaves auto-writing 100% untouched)."""
+    intro_rule = (
+        "Viết đúng phần Mở bài (Sapo) 1–2 đoạn ngắn gọn (60–80 từ), chứa từ khóa chính tự nhiên trong câu đầu, "
+        "dẫn thẳng vào giá trị thực tế cho người mua. Không viết lại H1 hay tiêu đề."
+        if task == "intro"
+        else "Chỉ viết nội dung cho đúng mục được yêu cầu (không viết lại tiêu đề H2/H3 của mục)."
+    )
+    satellite_line = (
+        ' Tuyệt đối tuân thủ <quy_dinh_thuong_hieu>, KHÔNG nhắc từ "Hupuna".'
+        if has_satellite_rule
+        else ""
+    )
+    text = (
+        "Bạn là chuyên gia Content SEO tiếng Việt đang triển khai bài viết theo ĐÚNG chỉ dẫn trong <yeu_cau_prompt_rieng> "
+        f"của người biên tập. {intro_rule}{satellite_line}\n"
+        "NGUYÊN TẮC BẮT BUỘC:\n"
+        "1. Ưu tiên cao nhất cho giọng văn, tính thương mại/chuyển đổi, cấu trúc bảng biểu, góc tiếp cận và từ khóa ngữ nghĩa trong <yeu_cau_prompt_rieng>. "
+        "Viết văn xuôi tiếng Việt mượt mà, liên kết tự nhiên giữa các câu và đoạn — không ngắt câu vụn vặt, không văn phong máy móc.\n"
+        "2. Đối chiếu giá bán, quy cách và sản phẩm thật từ <tham_khao>, <thong_tin_hupuna> và <tai_lieu_nguoi_dung>; tuyệt đối không bịa giá bán hay chính sách chưa có.\n"
+        "3. KHÔNG chèn thẻ [CẦN BỔ SUNG: ...] hay [Cần xác minh] lơ lửng giữa câu. Nếu thiếu một chi tiết phụ chưa có trong dữ liệu (như màu nền, giá lẻ một cỡ chưa công bố, chính sách giao hàng), hãy diễn đạt mượt mà theo hướng tư vấn/liên hệ báo giá hoặc bỏ qua chi tiết đó.\n"
+        "4. KHÔNG tự chèn link Markdown dạng [text](https://...) hay URL thô vào bài viết; chỉ dùng cụm từ anchor text tự nhiên trong câu để hệ thống tự gắn URL đã xác minh.\n"
+        "5. Bám sát giới hạn độ dài (targetWords) của từng mục, viết súc tích, không lan man vượt trần số từ."
+    )
+    return Prompt(f"custom-{task}", text, prompt_version(text))
+
+
+_INLINE_MD_LINK = re.compile(r"\[([^\]]+)\]\(https?://[^)]+\)")
+
+
 def section_packet(doc: dict, index: int, written: Sequence[tuple[str, str]] = (), shared: Sequence[str] = (),
-                   pages: dict[str, str] | None = None) -> str:
+                   pages: dict[str, str] | None = None, *, custom_prompt_mode: bool = False) -> str:
     """Việc của riêng một phần, kèm phạm vi các mục khác để không viết lấn."""
     sections = doc["outline"]["sections"]
     several = _several_intents(doc)
@@ -256,8 +286,18 @@ def section_packet(doc: dict, index: int, written: Sequence[tuple[str, str]] = (
           f'không chép nguyên câu, không thêm lời khen:\n{notes}'
           for t in s.get("linkTargets") or [] if (notes := (pages or {}).get(t["url"]))],
         *[f"Chứng cứ cho mục [{e['id']}]: {excerpt_once(e, shared)}" for e in evidence if e["id"] in sources],
-        f"Độ dài: khoảng {s['targetWords']} từ, nhiều nhất {round(s['targetWords'] * 1.2)} từ",
-        f"Thông tin còn thiếu (bỏ qua, không nhắc; chỉ ghi [CẦN BỔ SUNG: <gì>] khi thiếu nó thì không trả lời được heading): {'; '.join(s.get('needsData') or []) or '(không có)'}",
+        (
+            f"Độ dài bắt buộc: khoảng {s['targetWords']} từ (tối đa {round(s['targetWords'] * 1.08)} từ, KHÔNG viết vượt trần)"
+            if custom_prompt_mode
+            else f"Độ dài: khoảng {s['targetWords']} từ, nhiều nhất {round(s['targetWords'] * 1.2)} từ"
+        ),
+        *(
+            []
+            if custom_prompt_mode
+            else [
+                f"Thông tin còn thiếu (bỏ qua, không nhắc; chỉ ghi [CẦN BỔ SUNG: <gì>] khi thiếu nó thì không trả lời được heading): {'; '.join(s.get('needsData') or []) or '(không có)'}"
+            ]
+        ),
         *seen,
         (
             f"Các mục đã có trong bài để chốt lại bức tranh chung (không lặp chi tiết lẻ){where}:"
@@ -396,6 +436,7 @@ class DraftService:
                 f"Bài cần đạt: {outline.get('articleGoal') or '(không nêu)'}",
                 *[_scope(s, _several_intents(doc)) for s in outline["sections"]]]
         extra_blocks: list[str] = []
+        tail_blocks: list[str] = []
         custom_research = (article.get("custom_research") or "").strip()
         if custom_research:
             extra_blocks.append(tagged(
@@ -404,18 +445,19 @@ class DraftService:
                 "Ưu tiên khai thác sát các thông số, ví dụ và ý trong đây (không bịa thêm giá bán hay chính sách Hupuna):\n\n"
                 + custom_research,
             ))
+        if (brand_rule := satellite_brand_block(article)):
+            extra_blocks.append(brand_rule)
         custom_prompt = (article.get("custom_prompt") or "").strip()
         if custom_prompt:
             strict = (article.get("custom_prompt_mode") or "blend") == "strict"
             prefix = (
-                "CHỈ DẪN VIẾT RIÊNG (MỨC ƯU TIÊN CAO NHẤT — bám sát tối đa giọng văn, cấu trúc và cách diễn đạt dưới đây; "
+                "CHỈ DẪN VIẾT RIÊNG (MỨC ƯU TIÊN CAO NHẤT — đứng trên các phong cách chung; bám sát tối đa giọng văn, "
+                "loại trang thương mại/chuyển đổi, cấu trúc bảng biểu, từ khóa ngữ nghĩa và cách diễn đạt dưới đây; "
                 "chỉ giữ nguyên tắc không bịa giá/chính sách công ty và định dạng Markdown sạch):\n"
                 if strict
                 else "CHỈ DẪN VIẾT RIÊNG CỦA NGƯỜI BIÊN TẬP (ưu tiên áp dụng về giọng văn, góc tiếp cận và cấu trúc khi kết hợp với chuẩn Hupuna):\n"
             )
-            extra_blocks.append(tagged("yeu_cau_prompt_rieng", prefix + custom_prompt))
-        if (brand_rule := satellite_brand_block(article)):
-            extra_blocks.append(brand_rule)
+            tail_blocks.append(tagged("yeu_cau_prompt_rieng", prefix + custom_prompt))
         return [
             f"<tham_khao>\n{render_reference(catalog)}\n</tham_khao>",
             f"<thong_tin_hupuna>\n{safe(facts)}\n</thong_tin_hupuna>",
@@ -424,6 +466,7 @@ class DraftService:
             tagged("dan_y", "\n".join(plan)),
             request_data(article, doc["brief"]),
             *writing_rule_packet(self.be, "article"),
+            *tail_blocks,
         ]
 
     def _context(self, article_id: int):
@@ -568,21 +611,25 @@ class DraftService:
             return ordered, report
         return candidate, checked
 
-    def _long_sections(self, doc: dict, ordered: list[Part]) -> list[int]:
+    def _long_sections(self, doc: dict, ordered: list[Part], *, custom_prompt: bool = False) -> list[int]:
         """Vị trí các mục vượt độ dài đã duyệt, thừa nhiều nhất trước; cả bài vẫn đúng tầm thì để yên."""
         sections = doc["outline"]["sections"]
         words = {i: len(p.text.split()) for i, p in enumerate(ordered) if p.index != INTRO}
         target = {i: sections[ordered[i].index]["targetWords"] for i in words}
-        if sum(words.values()) <= sum(target.values()) * LONG_ARTICLE:
+        article_ratio = 1.08 if custom_prompt else LONG_ARTICLE
+        section_ratio = 1.15 if custom_prompt else LONG_SECTION
+        extra_floor = 25 if custom_prompt else LONG_EXTRA_WORDS
+        if sum(words.values()) <= sum(target.values()) * article_ratio:
             return []
         extra = {i: words[i] - target[i] for i in words
-                 if words[i] > target[i] * LONG_SECTION and words[i] - target[i] >= LONG_EXTRA_WORDS}
+                 if words[i] > target[i] * section_ratio and words[i] - target[i] >= extra_floor}
         return sorted(extra, key=lambda i: -extra[i])[:MAX_TRIMS]
 
     def _trim_long_sections(self, article: dict, doc: dict, ordered: list[Part], faq: list[dict],
                             report: dict, cached: list[str]) -> tuple[list[Part], dict, int]:
         """Rút mục quá dài về độ dài đã duyệt; bản rút mất số, bảng hay từ khóa thì giữ bản cũ."""
-        positions = self._long_sections(doc, ordered)
+        has_custom = bool((article.get("custom_prompt") or "").strip())
+        positions = self._long_sections(doc, ordered, custom_prompt=has_custom)
         if not positions:
             return ordered, report, 0
         phrases = [article["focus_keyword"], *article.get("secondary", []),
@@ -616,7 +663,15 @@ class DraftService:
 
     def _stream(self, doc: dict, index: int, cached: list[str], written: Sequence[tuple[str, str]] = (), note: str = "") -> Iterator[str]:
         task, limit = self._request(doc, index)
-        packet = section_packet(doc, index, written, cached, self.page_notes(doc, index)) + note
+        has_custom = any("<yeu_cau_prompt_rieng>" in block for block in cached)
+        packet = section_packet(doc, index, written, cached, self.page_notes(doc, index), custom_prompt_mode=has_custom) + note
+        if has_custom:
+            has_sat = any("<quy_dinh_thuong_hieu>" in block for block in cached)
+            packet += (
+                "\n\nLƯU Ý ƯU TIÊN: Viết bám sát <yeu_cau_prompt_rieng> về giọng thương mại/chuyển đổi, độ mượt câu văn, bảng biểu và số từ. "
+                "Tuyệt đối không tự chèn link Markdown [text](url) và không viết [CẦN BỔ SUNG: ...] vào bài."
+            )
+            return self.llm.stream_text(task, _custom_prompt_system(task, has_sat), cached, packet, limit)
         return self.llm.stream_text(task, load_prompt("writer", task=task), cached, packet, limit)
 
     def _write_part(self, doc: dict, index: int, cached: list[str], events: queue.Queue, stop: threading.Event,
@@ -651,6 +706,9 @@ class DraftService:
             except Exception as failure:  # luồng con không được chết im lặng, nếu không SSE chờ mãi
                 error, complete = LlmError(f"Lỗi khi viết: {type(failure).__name__}"), False
             break
+        if any("<yeu_cau_prompt_rieng>" in block for block in cached):
+            # Never leak raw inline Markdown URLs when custom prompt asked for internal links; links are attached cleanly via DraftDoc.links.
+            raw = _INLINE_MD_LINK.sub(r"\1", raw)
         complete = complete and not ends_midway(raw)
         events.put(("end", index, make_part(index, raw, complete, other_headings(doc, index), page_titles(doc, index)), error))
 
@@ -691,6 +749,11 @@ class DraftService:
                 faq: list[dict]) -> tuple[list[Part], list[ReviewEdit], list[dict]]:
         """Một lượt đọc cả bài, sửa thẳng chỗ lặp ý, lạc đề, dài dòng; code bỏ các sửa không an toàn."""
         data = refine_packet(doc, parts, findings, faq, cached)
+        if any("<yeu_cau_prompt_rieng>" in block for block in cached):
+            data += (
+                "\n\nLƯU Ý ƯU TIÊN: Bài này có <yeu_cau_prompt_rieng>. Chỉ sửa các lỗi lặp ý hoặc diễn đạt dài dòng thật rõ, "
+                "KHÔNG xóa bảng biểu, KHÔNG làm mất giọng thương mại/chuyển đổi hay các yêu cầu riêng trong <yeu_cau_prompt_rieng>."
+            )
         edits = self.llm.json_call("refine", load_prompt("writer", task="refine"), cached, data, ReviewEdits, 2500)
         keep = tuple(filter(None, [doc["outline"].get("focusKeyword")]))
         revised, applied = apply_edits(parts, edits.edits, keep, protected_by_section=refine_protected(doc),

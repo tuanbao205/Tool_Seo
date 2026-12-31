@@ -197,13 +197,13 @@ class OutlineService:
                 "Tài liệu và số liệu người biên tập đã tìm sẵn bên ngoài. Hãy khai thác khi chia mục và điền mustCover:\n\n"
                 + custom_research,
             ))
+        cached.extend(writing_rule_packet(self.be, "outline"))
         if (custom_prompt := (article.get("custom_prompt") or "").strip()):
             cached.append(tagged(
                 "yeu_cau_prompt_rieng",
-                "Chỉ dẫn định hướng riêng của người biên tập cho bài viết này (ưu tiên bám theo góc nhìn và cấu trúc yêu cầu):\n"
+                "CHỈ DẪN ĐỊNH HƯỚNG RIÊNG (MỨC ƯU TIÊN CAO NHẤT — bám sát mục tiêu, loại trang, góc nhìn, cấu trúc và bộ từ khóa dưới đây):\n"
                 + custom_prompt,
             ))
-        cached.extend(writing_rule_packet(self.be, "outline"))
         return brief, facts, catalog_text, cached, competitor_insights, frozen_evidence
 
     def _question(self, article: dict, brief: dict, competitor_insights: CompetitorOutlineHandoff | None = None) -> str:

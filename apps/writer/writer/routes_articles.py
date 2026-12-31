@@ -8,7 +8,15 @@ from writer.auth import require_internal_key
 from writer.be_client import BeError
 from writer.backlink_store import BacklinkHistoryStore
 from writer.backlinks import validate_backlink_urls, verify_backlink
-from writer.custom_outline import build_outline_doc, fetch_external_references, parse_outline_text, write_direct_from_prompt, write_single_pass
+from writer.custom_outline import (
+    build_outline_doc,
+    extract_prompt_signals,
+    fetch_external_references,
+    generate_seo_meta_for_outline,
+    parse_outline_text,
+    write_direct_from_prompt,
+    write_single_pass,
+)
 from writer.edit_service import EditService
 from writer.claude_cli import with_images
 from writer.complete import fill_internal_links
@@ -382,6 +390,18 @@ def create_from_outline(request: Request, body: ArticleFromOutline, user: str = 
             parsed["slug"] = slugify_vi(body.slug.strip())
 
     secondary = _lines(body.secondary_keywords)
+    prompt_signals = extract_prompt_signals(body.custom_prompt) if has_prompt else {
+        "secondary": [],
+        "semantic": [],
+        "internal_link_hints": [],
+    }
+    if prompt_signals["secondary"]:
+        seen_sec = {k.casefold() for k in secondary}
+        for kw in prompt_signals["secondary"]:
+            if kw.casefold() not in seen_sec and len(secondary) < 30:
+                secondary.append(kw)
+                seen_sec.add(kw.casefold())
+
     intents = body.intents or [body.intent]
 
     url_text, fetched_refs = fetch_external_references(body.reference_urls)
@@ -396,12 +416,113 @@ def create_from_outline(request: Request, body: ArticleFromOutline, user: str = 
 
     target_site_id = (body.target_site_id or "").strip() or None
     target_site_url = (body.target_site_url or "").strip().rstrip("/") or None
+    model_id = body.model.strip() if body.model else None
+    provider_id = body.provider.strip() if body.provider else None
+
+    if parsed is not None:
+        # Attach semantic/LSI terms extracted from user's Prompt onto outline sections so every section uses them naturally.
+        if prompt_signals["semantic"]:
+            for sec in parsed["sections"]:
+                if not sec.get("terms"):
+                    sec["terms"] = prompt_signals["semantic"][:10]
+        # When user supplied an outline + Prompt without typing SEO Title / Meta manually, ask AI to craft them per Prompt.
+        if has_prompt and ((not body.title.strip() and not parsed.get("hasExplicitTitle")) or (not body.meta.strip() and not parsed.get("hasExplicitMeta"))):
+            from writer.site_brand import is_satellite_site
+            with use_model(provider_id, model_id):
+                seo_meta = generate_seo_meta_for_outline(
+                    s.llm,
+                    focus,
+                    parsed["h1"],
+                    parsed["sections"],
+                    body.custom_prompt,
+                    satellite=is_satellite_site(target_site_url, s.settings.site_url),
+                )
+            if seo_meta:
+                gen_title, gen_meta = seo_meta
+                if not body.title.strip() and not parsed.get("hasExplicitTitle"):
+                    parsed["titles"] = (gen_title, gen_title, gen_title)
+                if not body.meta.strip() and not parsed.get("hasExplicitMeta"):
+                    parsed["meta"] = gen_meta
+
     links = []
     if body.style.add_links:
         try:
-            links = _outlines(request).idea_links(focus, secondary, None, site_url=target_site_url)
+            outlines_svc = _outlines(request)
+            links = outlines_svc.idea_links(focus, secondary, None, site_url=target_site_url)
+            if prompt_signals["internal_link_hints"]:
+                from writer.links import same_topic as _same_topic
+                from writer.site_products import names_place as _names_place, names_size as _names_size
+                known_urls = {l["url"] for l in links}
+                for hint in prompt_signals["internal_link_hints"][:12]:
+                    if len(links) >= 12:
+                        break
+                    try:
+                        raw_hint_targets = (
+                            s.be.link_targets([hint], site_url=target_site_url)
+                            if target_site_url
+                            else s.be.link_targets([hint])
+                        )
+                    except BeError:
+                        continue
+                    hint_asks_size = _names_size(hint)
+                    hint_asks_place = _names_place(hint)
+                    for item in (raw_hint_targets if isinstance(raw_hint_targets, list) else []):
+                        if not isinstance(item, dict):
+                            continue
+                        url = str(item.get("url") or "").strip()
+                        title = str(item.get("title") or "").strip()
+                        kind = item.get("kind")
+                        raw_id = item.get("id", item.get("targetId"))
+                        if not url or not title or url in known_urls or kind not in ("post", "page", "product") or raw_id is None:
+                            continue
+                        if not _same_topic(title, [hint]):
+                            continue
+                        if not hint_asks_size and _names_size(title):
+                            continue
+                        if not hint_asks_place and _names_place(title):
+                            continue
+                        tid = str(raw_id) if ":" in str(raw_id) else f"{kind}:{raw_id}"
+                        entry = {
+                            "targetId": tid,
+                            "title": title,
+                            "url": url,
+                            "kind": kind,
+                            "purpose": "xem quy cách sản phẩm" if kind == "product" else "đọc thêm hướng dẫn",
+                        }
+                        if isinstance(item.get("summary"), str) and item["summary"].strip():
+                            entry["summary"] = item["summary"].strip()[:500]
+                        links.append(entry)
+                        known_urls.add(url)
+                        break
         except BeError:
             links = []
+
+    if parsed is not None and links:
+        # Assign relevant internal link targets to matching outline sections so section writing naturally includes them.
+        from writer.complete import topic_overlap
+        used_urls: set[str] = set()
+        for target in [t for t in links if t.get("kind") != "external"]:
+            if target["url"] in used_urls:
+                continue
+            scored = [
+                (
+                    topic_overlap(
+                        f"{sec['heading']} {' '.join(sec.get('mustCover') or [])}",
+                        target["title"],
+                    ),
+                    -len(sec.get("linkTargets") or []),
+                    i,
+                )
+                for i, sec in enumerate(parsed["sections"])
+                if len(sec.get("linkTargets") or []) < 2
+            ]
+            if not scored:
+                break
+            best_score, _, best_idx = max(scored)
+            if best_score >= 2 or (prompt_signals["internal_link_hints"] and best_score >= 1):
+                best_sec = parsed["sections"][best_idx]
+                best_sec["linkTargets"] = [*(best_sec.get("linkTargets") or []), target]
+                used_urls.add(target["url"])
 
     article_id = s.store.create_article({
         "idea_links": links,
@@ -431,8 +552,6 @@ def create_from_outline(request: Request, body: ArticleFromOutline, user: str = 
         cluster=s.settings.writer_cluster, refine=s.settings.writer_refine,
         external_links=s.settings.external_links, site_url=target_site_url or s.settings.site_url,
     )
-    model_id = body.model.strip() if body.model else None
-    provider_id = body.provider.strip() if body.provider else None
 
     # Case A: User provided an outline -> skip AI outline generation completely.
     if parsed is not None:

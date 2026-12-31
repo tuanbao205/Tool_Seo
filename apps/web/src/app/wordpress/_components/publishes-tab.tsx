@@ -14,6 +14,7 @@ import {
 import type { WebsiteLogin } from "@/app/writing/[id]/_utils/publish/website-login";
 import { Modal } from "../../_components/modal";
 import { button, EmptyState, field, Pagination, primary, Problem, Spinner } from "../../_components/ui";
+import { SeoScoreBadge } from "../[siteId]/_components/seo-score-badge";
 
 const AnySchema = z.unknown();
 
@@ -280,6 +281,9 @@ export function PublishesTab({
       liveUrl?: string;
       wpPublishedAt?: string | null;
       articleTitle?: string;
+      slug?: string;
+      focusKeyword?: string;
+      rankMathScore?: number | null;
     }[] = [];
     let skippedNoCred = 0;
     let failedCount = 0;
@@ -299,6 +303,9 @@ export function PublishesTab({
           liveUrl: fresh.liveUrl,
           wpPublishedAt: fresh.wpPublishedAt,
           articleTitle: fresh.articleTitle,
+          slug: fresh.slug,
+          focusKeyword: fresh.focusKeyword,
+          rankMathScore: fresh.rankMathScore,
         });
       } catch (cause) {
         failedCount += 1;
@@ -441,6 +448,7 @@ export function PublishesTab({
                   <th className="whitespace-nowrap">Bài viết</th>
                   <th className="whitespace-nowrap">Website đích</th>
                   <th className="whitespace-nowrap">Trạng thái WP</th>
+                  <th className="whitespace-nowrap">Điểm WP</th>
                   <th className="whitespace-nowrap">Cập nhật</th>
                   <th className="whitespace-nowrap text-right">Thao tác</th>
                 </tr>
@@ -478,7 +486,12 @@ export function PublishesTab({
                       <td className="min-w-[200px] align-middle">
                         <div className="flex flex-col gap-0.5">
                           <div className="flex items-center gap-1.5 whitespace-nowrap">
-                            <span className="text-sm font-medium text-text">{item.siteName}</span>
+                            <Link
+                              href={`/wordpress/${item.siteId}`}
+                              className="text-sm font-medium text-text hover:text-accent hover:underline"
+                            >
+                              {item.siteName}
+                            </Link>
                             <span className="shrink-0 rounded bg-raised px-1.5 py-0.5 text-xs text-muted">
                               {WP_ROLE_LABEL[item.siteRole]}
                             </span>
@@ -498,6 +511,10 @@ export function PublishesTab({
                             {item.lastSyncedAt ? formatDateTime(item.lastSyncedAt) : "Chưa đồng bộ"}
                           </span>
                         </div>
+                      </td>
+
+                      <td className="whitespace-nowrap align-middle">
+                        <SeoScoreBadge score={item.rankMathScore} />
                       </td>
 
                       <td className="whitespace-nowrap align-middle text-xs text-muted">

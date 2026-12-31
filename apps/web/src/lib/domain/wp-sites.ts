@@ -39,9 +39,11 @@ const PingSchema = z.object({
 const WpPostStatusResSchema = z.object({
   id: z.number().int().positive(),
   status: z.string(),
+  slug: z.string().optional(),
   link: z.string().optional(),
   date_gmt: z.string().optional(),
   title: z.union([z.object({ rendered: z.string().optional(), raw: z.string().optional() }), z.string()]).optional(),
+  meta: z.record(z.string(), z.unknown()).optional(),
 });
 
 export type WpPingResult = {
@@ -58,6 +60,9 @@ export type WpLivePostCheck = {
   liveUrl: string;
   wpPublishedAt: string | null;
   articleTitle?: string;
+  slug?: string;
+  focusKeyword?: string;
+  rankMathScore?: number | null;
 };
 
 export const WP_ROLE_LABEL: Record<WpSiteRole, string> = {
@@ -303,11 +308,24 @@ function decodeHtmlEntities(text: string): string {
   return el.value;
 }
 
-/** Reads current status and live URL of a pushed WP post directly from WordPress REST API. */
+/** Parses Rank Math SEO score from WP post meta; returns null when unset or invalid. */
+export function parseRankMathScore(meta?: Record<string, unknown>): number | null {
+  if (!meta || !("rank_math_seo_score" in meta)) return null;
+  const raw = meta.rank_math_seo_score;
+  if (raw === null || raw === undefined || raw === "") return null;
+  const num = typeof raw === "number" ? raw : Number(String(raw).trim());
+  if (!Number.isFinite(num)) return null;
+  const rounded = Math.round(num);
+  // Rank Math stores 0 when a post has never been analyzed in WP Admin.
+  if (rounded <= 0 || rounded > 100) return null;
+  return rounded;
+}
+
+/** Reads current status, live URL, and Rank Math score of a pushed WP post from WordPress REST API. */
 export async function fetchWpPostLiveStatus(login: WebsiteLogin, wpPostId: number): Promise<WpLivePostCheck> {
   const bytes = new TextEncoder().encode(`${login.user}:${login.password}`);
   const auth = `Basic ${btoa(String.fromCharCode(...bytes))}`;
-  const url = new URL(`/wp-json/wp/v2/posts/${wpPostId}?context=edit&_fields=id,status,link,date_gmt,title`, login.siteUrl);
+  const url = new URL(`/wp-json/wp/v2/posts/${wpPostId}?context=edit&_fields=id,status,slug,link,date_gmt,title,meta`, login.siteUrl);
 
   const res = await fetch(url, {
     method: "GET",
@@ -334,12 +352,19 @@ export async function fetchWpPostLiveStatus(login: WebsiteLogin, wpPostId: numbe
   const rawTitle = typeof parsed.title === "string"
     ? parsed.title
     : parsed.title?.raw || (parsed.title?.rendered ? decodeHtmlEntities(parsed.title.rendered) : undefined);
+  const focusKeyword =
+    typeof parsed.meta?.rank_math_focus_keyword === "string"
+      ? parsed.meta.rank_math_focus_keyword.trim()
+      : undefined;
 
   return {
     wpStatus,
     liveUrl: parsed.link ?? "",
     wpPublishedAt: wpStatus === "publish" && parsed.date_gmt ? `${parsed.date_gmt}Z` : null,
     articleTitle: rawTitle?.trim() || undefined,
+    slug: parsed.slug?.trim() || undefined,
+    focusKeyword,
+    rankMathScore: parseRankMathScore(parsed.meta),
   };
 }
 

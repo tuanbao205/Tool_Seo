@@ -6,6 +6,7 @@ import {
   type WpSite,
   type WpSiteRole,
 } from "@seo/shared";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { z } from "zod";
@@ -666,7 +667,13 @@ export function SitesTab({
                     <td className="min-w-[210px] align-middle">
                       <div className="flex flex-col gap-0.5">
                         <div className="flex items-center gap-2">
-                          <span className="font-semibold text-text">{site.name}</span>
+                          <Link
+                            href={`/wordpress/${site.id}`}
+                            className="font-semibold text-text hover:text-accent hover:underline"
+                            title="Mở trang quản lý bài viết và điểm SEO của website này"
+                          >
+                            {site.name}
+                          </Link>
                           <span className="shrink-0 rounded bg-raised px-1.5 py-0.5 text-xs text-muted">
                             {WP_ROLE_LABEL[site.role]}
                           </span>
@@ -776,14 +783,13 @@ export function SitesTab({
                     </td>
 
                     <td className="whitespace-nowrap align-middle text-right tabular-nums">
-                      <button
-                        type="button"
+                      <Link
+                        href={`/wordpress/${site.id}`}
                         className="text-link font-semibold tabular-nums"
-                        onClick={() => onViewSitePublishes(site.id)}
-                        title="Xem danh sách bài đã đẩy lên website này"
+                        title="Mở trang quản lý bài viết của website này"
                       >
                         {site.publishedCount}
-                      </button>
+                      </Link>
                     </td>
 
                     <td className="whitespace-nowrap align-middle text-right">

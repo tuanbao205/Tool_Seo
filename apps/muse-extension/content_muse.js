@@ -9,22 +9,31 @@
   const LOGIN_HINTS = ["log in", "sign in", "create an account", "use another account"];
   const QUOTA_HINTS = ["out of credits", "usage limit", "limit reached", "token limit"];
   const generations = new Map();
+  let activeNetworkRequestId = null;
+  let networkCandidates = [];
+
+  window.addEventListener("message", (event) => {
+    if (event.source !== window || event.origin !== location.origin) return;
+    const data = event.data;
+    if (data?.channel !== "muse-image-network-candidate" || data.requestId !== activeNetworkRequestId) return;
+    if (typeof data.url === "string" && !networkCandidates.includes(data.url)) networkCandidates.push(data.url);
+  });
 
   const pause = (ms, signal) => new Promise((resolve, reject) => {
-    if (signal.aborted) {
+    if (signal?.aborted) {
       reject(Object.assign(new Error("Yêu cầu tạo ảnh đã bị hủy."), { code: "REQUEST_CANCELLED" }));
       return;
     }
     const timer = setTimeout(() => {
-      signal.removeEventListener("abort", onAbort);
+      signal?.removeEventListener("abort", onAbort);
       resolve();
     }, ms);
     function onAbort() {
       clearTimeout(timer);
-      signal.removeEventListener("abort", onAbort);
+      signal?.removeEventListener("abort", onAbort);
       reject(Object.assign(new Error("Yêu cầu tạo ảnh đã bị hủy."), { code: "REQUEST_CANCELLED" }));
     }
-    signal.addEventListener("abort", onAbort, { once: true });
+    signal?.addEventListener("abort", onAbort, { once: true });
   });
   const emitProgress = (requestId, phase, message, percent) => {
     chrome.runtime.sendMessage({
@@ -76,7 +85,8 @@
     textarea.focus();
     const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set;
     setter.call(textarea, prompt);
-    textarea.dispatchEvent(new Event("input", { bubbles: true }));
+    textarea.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText", data: prompt }));
+    textarea.dispatchEvent(new Event("change", { bubbles: true }));
   }
 
   async function attachImages(images, signal) {
@@ -98,20 +108,90 @@
     await pause(800, signal);
   }
 
-  async function clickSend(signal) {
-    const button = [...document.querySelectorAll("button,[role=button]")]
-      .filter((node) => node.offsetParent !== null)
-      .find((node) => /send|submit|发送|送信/i.test(`${node.getAttribute("aria-label") || ""} ${node.getAttribute("data-testid") || ""}`));
-    if (button && !button.disabled) {
-      button.click();
-      return;
+  function isButtonReady(node) {
+    if (!node || node.disabled || node.getAttribute("aria-disabled") === "true") return false;
+    const rect = node.getBoundingClientRect();
+    return rect.width > 0 && rect.height > 0;
+  }
+
+  function findSendButton(textarea, form, allowFallback = false) {
+    const directSend = [...document.querySelectorAll('button[data-pel-click="chat_send_message"], [data-pel-click="chat_send_message"]')]
+      .find((node) => isButtonReady(node));
+    if (directSend) return directSend;
+
+    const inputRect = textarea.getBoundingClientRect();
+    const excludePattern = /attach|upload|file|stop|microphone|mic|voice|record|model|aspect|ratio|setting|menu|close|clear|remove|delete|cancel/i;
+    const sendPattern = /send|submit|gửi|发送|送信/i;
+    const scopes = form ? [form, document] : [document];
+    for (const scope of scopes) {
+      const candidates = [...scope.querySelectorAll("button,[role=button]")].filter((node) => {
+        if (!isButtonReady(node)) return false;
+        const label = `${node.getAttribute("aria-label") || ""} ${node.getAttribute("data-testid") || ""} ${node.getAttribute("title") || ""} ${node.getAttribute("data-pel-click") || ""} ${node.innerText || ""}`;
+        return !excludePattern.test(label);
+      });
+      const named = candidates.find((node) => {
+        const label = `${node.getAttribute("aria-label") || ""} ${node.getAttribute("data-testid") || ""} ${node.getAttribute("title") || ""} ${node.getAttribute("data-pel-click") || ""} ${node.innerText || ""}`;
+        return sendPattern.test(label);
+      });
+      if (named) return named;
+      const submitBtn = candidates.find((node) => node.matches('button[type="submit"]'));
+      if (submitBtn) return submitBtn;
     }
+    if (!allowFallback) return null;
+    const nearInput = [...document.querySelectorAll("button,[role=button]")].filter((node) => {
+      if (!isButtonReady(node)) return false;
+      const label = `${node.getAttribute("aria-label") || ""} ${node.getAttribute("data-testid") || ""} ${node.getAttribute("title") || ""} ${node.getAttribute("data-pel-click") || ""} ${node.innerText || ""}`;
+      if (excludePattern.test(label)) return false;
+      const rect = node.getBoundingClientRect();
+      return rect.left <= inputRect.right + 120 && rect.right >= inputRect.right - 220
+        && rect.top <= inputRect.bottom + 120 && rect.bottom >= inputRect.top - 40;
+    });
+    return nearInput.sort((a, b) => b.getBoundingClientRect().right - a.getBoundingClientRect().right)[0] || null;
+  }
+
+  async function waitUntilSent(sent, timeoutMs, signal) {
+    const deadline = Date.now() + timeoutMs;
+    while (Date.now() < deadline) {
+      if (sent()) return true;
+      await pause(150, signal);
+    }
+    return sent();
+  }
+
+  async function clickSend(signal) {
     const textarea = document.querySelector(INPUT);
     if (!textarea) throw Object.assign(new Error("Không tìm thấy ô nhập prompt trên Muse."), { code: "AUTH_REQUIRED" });
-    textarea.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", bubbles: true }));
-    textarea.dispatchEvent(new KeyboardEvent("keyup", { key: "Enter", code: "Enter", bubbles: true }));
-    await pause(400, signal);
-    if (textarea.value) throw Object.assign(new Error("Muse không nhận được lệnh gửi prompt."), { code: "MUSE_SEND_FAILED" });
+    const form = textarea.closest("form");
+    const bubbleCount = document.querySelectorAll(BUBBLE).length;
+    const sent = () => !textarea.isConnected || !textarea.value.trim() || document.querySelectorAll(BUBBLE).length > bubbleCount;
+
+    const buttonDeadline = Date.now() + 3500;
+    let button = null;
+    while (Date.now() < buttonDeadline) {
+      button = findSendButton(textarea, form, false);
+      if (button) break;
+      await pause(150, signal);
+    }
+    if (!button) button = findSendButton(textarea, form, true);
+
+    if (button) {
+      button.click();
+      if (await waitUntilSent(sent, 800, signal)) return;
+    }
+
+    if (form && typeof form.requestSubmit === "function") {
+      try { form.requestSubmit(); } catch { /* Ignore invalid form submission state. */ }
+      if (await waitUntilSent(sent, 800, signal)) return;
+    }
+
+    textarea.focus();
+    const enterInit = { key: "Enter", code: "Enter", keyCode: 13, which: 13, bubbles: true, cancelable: true };
+    textarea.dispatchEvent(new KeyboardEvent("keydown", enterInit));
+    textarea.dispatchEvent(new KeyboardEvent("keypress", enterInit));
+    textarea.dispatchEvent(new KeyboardEvent("keyup", enterInit));
+
+    if (await waitUntilSent(sent, 5000, signal)) return;
+    throw Object.assign(new Error("Muse không nhận được lệnh gửi prompt. Hãy kiểm tra tab Muse rồi thử lại."), { code: "MUSE_SEND_FAILED" });
   }
 
   function denyApprovals() {
@@ -169,6 +249,12 @@
         /* Continue to the next candidate. */
       }
     }
+    for (const url of networkCandidates) {
+      try { return await fetchDataUrl(url, signal); } catch (cause) {
+        if (signal.aborted) throw cause;
+        /* Wait for a usable media URL. */
+      }
+    }
     return null;
   }
 
@@ -182,6 +268,9 @@
     const baseAttachmentCount = pageState().attachments.length;
     const aspectRatio = request.size || "1:1";
     const prompt = `Generate an image (aspect ratio ${aspectRatio}). Keep Vietnamese product, material, packaging, and cultural terms in the user's scene in Vietnamese. Use concise English only for camera, lighting, composition, or depth-of-field directions when useful; do not translate the whole scene or repeat details in both languages. Scene: ${request.prompt}`;
+    networkCandidates = [];
+    activeNetworkRequestId = request.requestId;
+    window.postMessage({ channel: "muse-image-network-control", action: "start", requestId: request.requestId }, location.origin);
     setPrompt(prompt);
     await clickSend(signal);
     emitProgress(request.requestId, "generate", "Muse đang tạo ảnh…", 25);
@@ -255,6 +344,9 @@
       (result) => sendResponse({ ok: true, ...result }),
       (cause) => sendResponse({ ok: false, code: cause.code || "MUSE_GENERATION_FAILED", message: cause.message || "Muse chưa tạo được ảnh." }),
     ).finally(() => {
+      window.postMessage({ channel: "muse-image-network-control", action: "stop", requestId: message.requestId }, location.origin);
+      if (activeNetworkRequestId === message.requestId) activeNetworkRequestId = null;
+      networkCandidates = [];
       if (generations.get(message.requestId) === controller) generations.delete(message.requestId);
     });
     return true;

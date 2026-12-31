@@ -360,6 +360,7 @@ export default function ImagesPage() {
             <li>Trên domain production, bấm biểu tượng Extension, chọn <strong>Cho phép trang này</strong> và chấp nhận quyền Chrome. Localhost đã được cho phép sẵn.</li>
             <li>Tải lại trang này. Khi có bản mới, tải ZIP mới, giải nén đè vào thư mục đã cài, reload Extension tại <code>chrome://extensions</code> rồi tải lại Web App.</li>
           </ol>
+          <p className="mt-2 text-xs text-muted">Muse mở cửa sổ riêng ở nền khi tạo ảnh. Bạn có thể mở cửa sổ này để xem quá trình; giữ Web App mở đến khi ảnh được lưu.</p>
           <p className="mt-2 text-xs text-muted">Không cần chạy Python muse2api. Nếu không kết nối được, hãy kiểm tra Extension đang bật và domain đã được cấp quyền.</p>
         </details>
       </Card>

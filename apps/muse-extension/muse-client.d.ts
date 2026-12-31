@@ -25,6 +25,7 @@ declare global {
       prompt: string;
       size?: string;
       referenceImages?: MuseExtensionReference[];
+      focusMuse?: boolean;
       onProgress?: (progress: MuseExtensionProgress) => void;
     }): Promise<MuseExtensionImage>;
     fileToReference(file: File | Blob): Promise<MuseExtensionReference>;

@@ -62,6 +62,7 @@
       prompt: message.request?.prompt,
       size: message.request?.size,
       referenceImages: message.request?.referenceImages,
+      focusMuse: Boolean(message.request?.focusMuse),
     });
   }
 

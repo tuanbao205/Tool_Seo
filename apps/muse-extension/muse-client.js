@@ -52,8 +52,8 @@
   window.MuseExtension = Object.freeze({
     ping: () => request({ type: "ping" }, undefined, 25000),
     openLogin: () => request({ type: "openLogin" }, undefined, 10000),
-    generateImage: ({ prompt, size = "1:1", referenceImages = [], onProgress } = {}) =>
-      request({ type: "generateImage", prompt, size, referenceImages }, onProgress),
+    generateImage: ({ prompt, size = "1:1", referenceImages = [], focusMuse = false, onProgress } = {}) =>
+      request({ type: "generateImage", prompt, size, referenceImages, focusMuse }, onProgress),
     fileToReference,
   });
 })();

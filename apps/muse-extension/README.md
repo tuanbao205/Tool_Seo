@@ -16,6 +16,8 @@ Chrome Extension Manifest V3 tạo ảnh bằng phiên Muse đang đăng nhập 
    - Với domain production, mở Web App, bấm biểu tượng Extension trên thanh công cụ Chrome rồi chọn **Cho phép trang này**. Chấp nhận hộp thoại quyền của Chrome.
 7. Tải lại tab Web App. Vào **Thư viện ảnh AI** và kiểm tra trạng thái Extension đã kết nối.
 
+Khi tạo ảnh, Extension mở một cửa sổ Muse riêng phía sau Web App và tái sử dụng cửa sổ này cho các ảnh tiếp theo. Bạn có thể mở cửa sổ Muse để xem quá trình; giữ cả cửa sổ Muse và Web App mở cho đến khi ảnh được lưu. Không thu nhỏ cửa sổ Muse trong khi tạo ảnh.
+
 ### Cập nhật Extension
 
 1. Tải ZIP mới từ Web App và giải nén đè vào thư mục Extension đã cài. Nếu chọn thư mục khác, hãy xóa bản cài cũ rồi dùng **Load unpacked** để chọn thư mục mới.
@@ -95,12 +97,15 @@ setPreview(image.dataUrl);
 - Web App ↔ `content_bridge.js`: `window.postMessage`, cùng origin, correlation ID riêng.
 - `content_bridge.js` ↔ `background.js`: long-lived `chrome.runtime.Port`, gửi tiến trình và kết quả.
 - Background giữ một promise queue toàn Extension để chỉ có một request điều khiển tab Muse tại một thời điểm.
-- Background tái sử dụng tab Muse hoặc tạo tab nền, gọi `window.next.router.push('/thread/new')` trong `world: "MAIN"`, rồi gửi lệnh cho `content_muse.js`.
+- Background tái sử dụng tab Muse trong một cửa sổ riêng không giành focus; Web App vẫn ở trước, người dùng có thể mở cửa sổ Muse để xem quá trình. `network_muse.js` chạy trong MAIN world để thử nhận URL ảnh từ phản hồi fetch, XHR, WebSocket hoặc SSE của Muse; `content_muse.js` vẫn đọc attachment trong giao diện khi có. Extension chỉ đưa Muse ra trước ở ảnh đầu tiên của mỗi đợt (cùng tab, cùng bài viết; đợt mới khi tải lại trang, đổi bài hoặc nghỉ quá 10 phút), các ảnh sau chạy phía sau. Tùy chọn `focusMuse` từ Web App không còn được dùng. Trước mỗi lượt, background gọi `window.next.router.push('/thread/new')` trong `world: "MAIN"` rồi gửi lệnh cho `content_muse.js`.
 - `content_muse.js` kiểm tra phiên đăng nhập, gắn tối đa 4 ảnh PNG/JPEG/WebP, gửi prompt, từ chối approval hỏi quyền chia sẻ công khai, bắt lỗi quota, chờ attachment hoặc media link và fetch ảnh ngay trong origin Muse (gồm `blob:` URL).
 
 ## Giới hạn
 
+- Trong lúc tạo ảnh, Extension dùng quyền `debugger` để tab Muse vẫn chạy khi bị che. Chrome sẽ hiện thanh thông báo đang gỡ lỗi; bấm Hủy sẽ tắt cơ chế này cho ảnh đang tạo.
+
 - DOM selector và hành vi router là chi tiết nội bộ của Muse, có thể đổi khi Muse cập nhật giao diện.
+- Luồng bắt URL ảnh từ phản hồi mạng là thử nghiệm; nếu Muse đổi cấu trúc phản hồi hoặc chỉ cập nhật khi cửa sổ hiển thị, ảnh có thể chưa được nhận ở nền.
 - Mỗi request chờ tối đa 6 phút; tối đa 4 ảnh tham chiếu, 8 MB/ảnh và khoảng 20 MB tổng. Dữ liệu ảnh đi qua message trong Chrome nên ảnh rất lớn có thể bị giới hạn bởi trình duyệt.
 - Khi Muse chỉ trả lời bằng văn bản, Extension hỏi lại một lần rồi tiếp tục tìm attachment/link.
 - Extension không tự đăng nhập, không đọc hoặc xuất cookie và không tự tải kết quả lên WordPress.

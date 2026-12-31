@@ -10,11 +10,20 @@ export async function shrinkImage(file: File): Promise<Blob> {
     const type = file.type === "image/jpeg" ? "image/jpeg" : "image/webp";
     for (const side of [2400, 1800, 1200]) {
       const scale = Math.min(1, side / Math.max(source.width, source.height));
-      const canvas = document.createElement("canvas");
-      canvas.width = Math.round(source.width * scale);
-      canvas.height = Math.round(source.height * scale);
-      canvas.getContext("2d")?.drawImage(source, 0, 0, canvas.width, canvas.height);
-      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, 0.85));
+      const width = Math.round(source.width * scale);
+      const height = Math.round(source.height * scale);
+      let blob: Blob | null;
+      if (typeof OffscreenCanvas !== "undefined") {
+        const canvas = new OffscreenCanvas(width, height);
+        canvas.getContext("2d")?.drawImage(source, 0, 0, width, height);
+        blob = await canvas.convertToBlob({ type, quality: 0.85 });
+      } else {
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        canvas.getContext("2d")?.drawImage(source, 0, 0, width, height);
+        blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, 0.85));
+      }
       if (blob && blob.size <= UPLOAD_BYTES) return blob;
     }
   } finally {

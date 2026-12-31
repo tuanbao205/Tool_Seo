@@ -1,4 +1,4 @@
-import type { DraftLink } from "./rules.schema";
+import type { DraftLink } from "../schemas/rules.schema";
 
 /** The Markdown subset an SEO article uses, parsed once for the preview, the HTML export and the rule check. */
 export type Inline =

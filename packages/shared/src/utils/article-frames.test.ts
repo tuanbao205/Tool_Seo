@@ -3,7 +3,7 @@ import { expect, it } from "vitest";
 import { ARTICLE_FRAMES, detectFrame, frameFor } from "./article-frames";
 
 it("is the list the Writer uses", () => {
-  const file = new URL("../../../apps/writer/writer/article-frames.json", import.meta.url);
+  const file = new URL("../../../../apps/writer/writer/data/article-frames.json", import.meta.url);
   expect(ARTICLE_FRAMES).toEqual(JSON.parse(readFileSync(file, "utf8")));
 });
 

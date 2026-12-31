@@ -16,7 +16,7 @@ import {
 } from "./writing.schema";
 import { ArticleCheckRequestSchema, OutlineBriefSchema, OutlineSectionSchema } from "./rules.schema";
 
-const fixture = JSON.parse(readFileSync(new URL("../fixtures/writing-detail.json", import.meta.url), "utf8"));
+const fixture = JSON.parse(readFileSync(new URL("../../fixtures/writing-detail.json", import.meta.url), "utf8"));
 
 describe("writing contract", () => {
   it("accepts the shared article detail fixture without losing a field", () => {

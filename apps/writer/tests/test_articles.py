@@ -109,7 +109,7 @@ def test_type_change_refuses_unknown_types_and_missing_articles(client):
 
 def _fake_read(monkeypatch, result=None, error=None):
     from writer import routes_articles
-    from writer.source_reader import SourceReadError
+    from writer.domain.source_reader import SourceReadError
 
     class Fake:
         def __init__(self, settings): pass
@@ -179,7 +179,7 @@ def test_the_product_list_rejects_duplicates_bad_ids_and_too_many(client):
 
 
 def test_the_product_list_is_held_like_the_facts_while_the_article_is_busy(client, store):
-    from writer.sse import acquire  # the lock the AI routes take
+    from writer.infra.sse import acquire  # the lock the AI routes take
 
     made = _article(client)
     acquire(store, made["id"])
@@ -204,7 +204,7 @@ def test_the_product_route_shows_what_the_writer_will_use(client, be):
 
 
 def test_the_product_route_fails_instead_of_showing_an_empty_list_when_the_catalog_is_down(client, be):
-    from writer.be_client import BeError
+    from writer.infra.be_client import BeError
 
     be.products_data = [{"id": 1, "name": "Thùng carton", "url": "u"}]
     made = _article(client)
@@ -251,7 +251,7 @@ def test_import_saves_a_finished_article_as_an_editable_draft(client, store, be)
 
 
 def test_a_failed_import_leaves_no_article(client, store, be, monkeypatch):
-    from writer.be_client import BeError
+    from writer.infra.be_client import BeError
 
     def down(*_args, **_kwargs):
         raise BeError("API chưa chạy")

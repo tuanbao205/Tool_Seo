@@ -3,11 +3,11 @@ import json
 
 from test_draft import ready, report, run_refine
 
-from writer.brief import suggest_queries
-from writer.complete import CompleteEdit, apply_complete, focus_uses, missing_focus
-from writer.keywords import product_name
-from writer.outline_service import OutlineService
-from writer.parts import Part
+from writer.domain.brief import suggest_queries
+from writer.domain.complete import CompleteEdit, apply_complete, focus_uses, missing_focus
+from writer.domain.keywords import product_name
+from writer.services.outline_service import OutlineService
+from writer.domain.parts import Part
 
 TEXT = "Loại này bám chắc trên 3 bề mặt. Bạn không nên kéo quá căng."
 

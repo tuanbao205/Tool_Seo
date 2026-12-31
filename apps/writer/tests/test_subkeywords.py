@@ -1,5 +1,5 @@
-from writer.llm import LlmError
-from writer.subkeywords_service import SubKeywordItem, SubKeywordPlan, build_suggest_seeds, suggest_subkeywords
+from writer.infra.llm import LlmError
+from writer.services.subkeywords_service import SubKeywordItem, SubKeywordPlan, build_suggest_seeds, suggest_subkeywords
 
 
 class _FakeBe:

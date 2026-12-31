@@ -3,7 +3,7 @@ import json
 import httpx
 
 from fakes import HEADERS
-from writer.assistant_service import AssistantService
+from writer.services.assistant_service import AssistantService
 
 
 def _sse(*items):

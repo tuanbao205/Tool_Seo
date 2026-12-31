@@ -1,6 +1,6 @@
 """Bộ từ khóa của bài (đặc tả §6.2): lọc long-tail, LSI và ngữ nghĩa lấy từ nghiên cứu đối thủ."""
 
-from writer.keywords import build_keyword_set
+from writer.domain.keywords import build_keyword_set
 
 
 def article(questions=(), **extra):

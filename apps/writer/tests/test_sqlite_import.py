@@ -3,8 +3,8 @@ import sqlite3
 import mongomock
 import pytest
 
-from writer.sqlite_import import import_sqlite
-from writer.store import Store
+from writer.infra.sqlite_import import import_sqlite
+from writer.infra.store import Store
 
 
 def old_database(tmp_path) -> str:

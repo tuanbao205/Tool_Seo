@@ -4,7 +4,7 @@ import json
 import httpx
 import pytest
 
-from writer.errors import ApiError
+from writer.infra.errors import ApiError
 from writer.images.hhtech import generate_image
 
 

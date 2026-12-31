@@ -1,6 +1,6 @@
 from fakes import HEADERS, outline
 
-from writer.research_service import build_topic_snapshot
+from writer.services.research_service import build_topic_snapshot
 
 
 def prepared_snapshot():

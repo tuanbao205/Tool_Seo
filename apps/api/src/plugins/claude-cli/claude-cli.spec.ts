@@ -731,7 +731,7 @@ class ToolPages {
     it('offers the same outside pages as the Writer', () => {
       const file = join(
         __dirname,
-        '../../../../writer/writer/external-links.json',
+        '../../../../writer/writer/data/external-links.json',
       );
       expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual(EXTERNAL_LINKS);
     });

@@ -6,11 +6,11 @@ import pytest
 from fakes import HEADERS, events, outline
 from test_draft import ByHeading, generate, ready
 
-from writer import draft_service
-from writer.draft_service import DraftService
-from writer.llm import Llm, LlmError
-from writer.openai_compat import OpenAiCompatError
-from writer.prompts import load_prompt
+from writer.services import draft_service
+from writer.services.draft_service import DraftService
+from writer.infra.llm import Llm, LlmError
+from writer.infra.openai_compat import OpenAiCompatError
+from writer.infra.prompts import load_prompt
 
 HEADINGS = ("Một", "Hai", "Ba", "Bốn", "Năm")
 

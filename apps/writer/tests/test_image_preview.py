@@ -8,10 +8,10 @@ import pytest
 from PIL import Image
 
 from tests.fakes import FakeLlm, NoLlm
-from writer.errors import ApiError
+from writer.infra.errors import ApiError
 from writer.images import service as image_module
-from writer.models import ImageIdea
-from writer.store import Store
+from writer.domain.models import ImageIdea
+from writer.infra.store import Store
 
 
 def _png(color: str = "white") -> bytes:

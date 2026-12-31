@@ -8,10 +8,10 @@ from fastapi import Request
 from fakes import HEADERS, events, outline, report
 from test_draft import generate, ready
 
-from writer.edit_service import EditService
-from writer.llm import LlmError, LlmIncomplete
-from writer.routes_draft import FindingRef, fix_draft
-from writer.targeting import find_target_candidates
+from writer.services.edit_service import EditService
+from writer.infra.llm import LlmError, LlmIncomplete
+from writer.routes.routes_draft import FindingRef, fix_draft
+from writer.domain.targeting import find_target_candidates
 
 
 def written(client, llm, store, be, parts=None, final=None):
@@ -57,7 +57,7 @@ def test_saving_drops_claims_of_removed_sentences_and_clears_approval(client, ll
 
 
 def test_editing_a_cut_part_by_hand_completes_it(client, llm, store, be):
-    from writer.llm import LlmIncomplete
+    from writer.infra.llm import LlmIncomplete
 
     article = written(client, llm, store, be, parts=[["Một."], ["nửa", LlmIncomplete("x")], ["Mở."]])
     doc = read(client, article)["draft"]
@@ -103,7 +103,7 @@ def ranged_edit(client, llm, store, be):
 
 
 def test_precise_edit_preserves_neighbors_of_second_match(client, llm, store, be):
-    from writer.targeting import resolve_range
+    from writer.domain.targeting import resolve_range
 
     assert resolve_range("😀 áo áo", 6, 8, "áo") == (5, 7)
     article, _, body = ranged_edit(client, llm, store, be)

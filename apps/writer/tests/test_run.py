@@ -6,9 +6,9 @@ from datetime import datetime, timedelta, timezone
 import pytest
 from fakes import HEADERS, events
 
-from writer.errors import ApiError
-from writer.presence import Presence, Visit
-from writer.sse import current_run, event, locked_sse
+from writer.infra.errors import ApiError
+from writer.domain.presence import Presence, Visit
+from writer.infra.sse import current_run, event, locked_sse
 
 CHOICE: ContextVar[str] = ContextVar("choice", default="none")
 

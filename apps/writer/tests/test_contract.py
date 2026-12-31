@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from writer.models import ArticleCreate, ArticleDetail, DraftAiEdit, OutlineSection
+from writer.domain.models import ArticleCreate, ArticleDetail, DraftAiEdit, OutlineSection
 
 FIXTURE = Path(__file__).resolve().parents[3] / "packages" / "shared" / "fixtures" / "writing-detail.json"
 
@@ -70,7 +70,7 @@ def test_new_article_limits():
 
 
 def test_old_brief_reads_its_one_intent():
-    from writer.models import OutlineBrief
+    from writer.domain.models import OutlineBrief
     old = OutlineBrief.model_validate({"intent": "informational", "pageType": "blog"})
     assert (old.intents, old.intent_layout) == (["informational"], "blocks")
     both = OutlineBrief.model_validate({"intent": "commercial", "intents": ["commercial", "transactional"],

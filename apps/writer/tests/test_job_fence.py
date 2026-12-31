@@ -186,7 +186,7 @@ def test_regenerating_one_section_preserves_mock_marker(client, llm):
     assert "Nội dung thay thế" in detail["draft"]["draft"]["sections"][0]["text"]
 
 def test_mock_commits_four_sections_and_two_faqs_through_the_version_fence(client, llm):
-    from writer.research_service import build_topic_snapshot
+    from writer.services.research_service import build_topic_snapshot
     from fakes import outline
 
     topic = {"focusKeyword": "thùng carton", "groupId": 36}

@@ -3,8 +3,8 @@
 import pytest
 from fakes import HEADERS
 
-from writer.style import shape_findings, style_of
-from writer.templates import built_in_frames, detect_frame, frame_of, sheets_for, sheets_text
+from writer.domain.style import shape_findings, style_of
+from writer.domain.templates import built_in_frames, detect_frame, frame_of, sheets_for, sheets_text
 
 
 @pytest.mark.parametrize("keyword,page_type,frame", [

@@ -12,13 +12,13 @@ from fastapi.testclient import TestClient
 from PIL import Image
 
 from tests.fakes import HEADERS, KEY, NoLlm
-from writer.config import Settings
-from writer.errors import ApiError
+from writer.infra.config import Settings
+from writer.infra.errors import ApiError
 from writer.images.config import ImageSettings
 from writer.images.muse_worker import MuseJobs
 from writer.images.service import ImageService
 from writer.main import create_app
-from writer.store import Store
+from writer.infra.store import Store
 
 out = BytesIO()
 Image.new("RGB", (300, 200), "white").save(out, format="PNG")

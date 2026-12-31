@@ -3,22 +3,22 @@ import pytest
 from fakes import KEY, FakeBe, FakeLlm
 from fastapi.testclient import TestClient
 
-from writer.config import Settings
+from writer.infra.config import Settings
 from writer.main import create_app
-from writer.store import Store
+from writer.infra.store import Store
 
 
 @pytest.fixture(autouse=True)
 def no_outside_pages(monkeypatch):
     """Tests never reach the web; one that needs a page replaces this."""
-    monkeypatch.setattr("writer.outside._get", lambda url, params=None: None)
+    monkeypatch.setattr("writer.domain.outside._get", lambda url, params=None: None)
 
 
 @pytest.fixture(autouse=True)
 def only_planned_sections(request, monkeypatch):
     """Tests count the sections they plan; the added conclusion is tested in test_reading.py."""
     if request.module.__name__ != "test_reading":
-        monkeypatch.setattr("writer.outline_service.ensure_conclusion", lambda *args: None)
+        monkeypatch.setattr("writer.services.outline_service.ensure_conclusion", lambda *args: None)
 
 
 @pytest.fixture

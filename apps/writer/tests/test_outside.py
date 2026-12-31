@@ -1,10 +1,10 @@
 import httpx
 
-from writer.complete import fill_internal_links
-from writer.config import Settings
-from writer.encyclopedia import without_encyclopedia
-from writer.outside import add_outside_link, external_targets, is_allowed
-from writer.reading import cited_sources
+from writer.domain.complete import fill_internal_links
+from writer.infra.config import Settings
+from writer.domain.encyclopedia import without_encyclopedia
+from writer.domain.outside import add_outside_link, external_targets, is_allowed
+from writer.domain.reading import cited_sources
 
 WINE = "https://wine.org/storage"
 WIKI = "https://en.wikipedia.org/wiki/Storage_of_wine"
@@ -18,7 +18,7 @@ def content(*texts, focus="hộp gỗ đựng rượu", links=()):
 
 def web(monkeypatch):
     """Every page opens."""
-    monkeypatch.setattr("writer.outside._get", lambda url: httpx.Response(200))
+    monkeypatch.setattr("writer.domain.outside._get", lambda url: httpx.Response(200))
 
 
 def test_a_trusted_source_of_the_article_is_cited_where_its_fact_belongs(monkeypatch):

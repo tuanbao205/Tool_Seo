@@ -3,8 +3,8 @@ from types import SimpleNamespace
 import httpx
 import pytest
 
-from writer.errors import ApiError
-from writer.export_service import to_html
+from writer.infra.errors import ApiError
+from writer.services.export_service import to_html
 from writer.images.config import ImageSettings
 from writer.images.service import ImageService
 from writer.images.wordpress import safe_seo_filename, upload_to_wordpress
@@ -178,7 +178,7 @@ def test_upload_real_image_accepts_json_base64(client, settings, monkeypatch, tm
     monkeypatch.setattr(image_module.views, "require_article", lambda store, aid: article)
     monkeypatch.setattr(image_module.ImageService, "image_dir", tmp_path)
     monkeypatch.setattr(
-        "writer.store.Store.replace_images", lambda self, aid, before, after: saved_images.extend(after) is None)
+        "writer.infra.store.Store.replace_images", lambda self, aid, before, after: saved_images.extend(after) is None)
     monkeypatch.setattr("writer.images.routes.views.detail", lambda store, aid: {
         "id": 1,
         "pageType": "blog",

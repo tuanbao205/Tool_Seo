@@ -1,6 +1,6 @@
 from fastapi.testclient import TestClient
 
-from writer.knowledge import load_knowledge
+from writer.domain.knowledge import load_knowledge
 
 
 def test_knowledge_crud_round_trip(client: TestClient, settings):

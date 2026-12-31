@@ -2,7 +2,7 @@
 
 from fakes import HEADERS
 
-from writer.custom_outline import (
+from writer.domain.custom_outline import (
     _extract_article_from_markdown,
     _split_markdown_by_sections,
     extract_prompt_signals,
@@ -165,7 +165,7 @@ def test_extract_prompt_signals_parses_keywords_and_internal_links():
 
 
 def test_custom_prompt_placed_last_and_auto_write_untouched(store, be, llm):
-    from writer.draft_service import DraftService
+    from writer.services.draft_service import DraftService
 
     svc = DraftService(store, be, llm)
     doc = {

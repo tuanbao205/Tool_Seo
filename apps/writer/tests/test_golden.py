@@ -5,9 +5,9 @@ from pathlib import Path
 
 import pytest
 
-from writer.parts import clean_text
-from writer.links import LinkPick, Target, check_picks, deterministic_picks, strong_internal
-from writer.site_products import render_product_doc, render_products_section
+from writer.domain.parts import clean_text
+from writer.domain.links import LinkPick, Target, check_picks, deterministic_picks, strong_internal
+from writer.domain.site_products import render_product_doc, render_products_section
 
 GOLDEN = Path(__file__).parents[2] / "api/src/core/rules/golden"
 

@@ -136,7 +136,7 @@ def test_backlink_checks_exact_anchor_and_saves_result(client, monkeypatch, html
 
 
 def test_reader_uses_resolved_public_socket_address(monkeypatch):
-    from writer.backlinks import _connect_public
+    from writer.domain.backlinks import _connect_public
 
     endpoint = ("93.184.216.34", 443)
     monkeypatch.setattr(socket, "getaddrinfo", lambda *args, **kwargs: [
@@ -156,7 +156,7 @@ def test_reader_uses_resolved_public_socket_address(monkeypatch):
 
 
 def test_reader_rejects_non_public_dns_answer_before_connecting(monkeypatch):
-    from writer.backlinks import _connect_public
+    from writer.domain.backlinks import _connect_public
 
     monkeypatch.setattr(socket, "getaddrinfo", lambda *args, **kwargs: [
         (socket.AF_INET, socket.SOCK_STREAM, socket.IPPROTO_TCP, "", ("93.184.216.34", 443)),

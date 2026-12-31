@@ -6,9 +6,9 @@ import pytest
 import time
 from pydantic import BaseModel
 
-from writer.llm import Llm, LlmError, LlmIncomplete
-from writer.openai_compat import OpenAiCompatError, _StreamHandle
-from writer.prompts import Prompt, load_prompt, prompt_version
+from writer.infra.llm import Llm, LlmError, LlmIncomplete
+from writer.infra.openai_compat import OpenAiCompatError, _StreamHandle
+from writer.infra.prompts import Prompt, load_prompt, prompt_version
 
 
 class Answer(BaseModel):
@@ -210,8 +210,8 @@ def test_claude_calls_leave_more_room_for_thinking():
 
 
 def test_the_client_sends_the_headers_opencode_needs():
-    from writer.config import Settings
-    from writer.llm import make_llm
+    from writer.infra.config import Settings
+    from writer.infra.llm import make_llm
 
     client = make_llm(Settings(api_key="k" * 32, opencode_api_key="go-key"), None).client
     assert client.default_headers["x-api-key"] == "go-key"
@@ -229,7 +229,7 @@ def test_refine_falls_back_to_polish_without_an_editing_model():
 
 
 def test_defaults_use_haiku_for_planning_and_editing():
-    from writer.config import Settings
+    from writer.infra.config import Settings
 
     settings = Settings(api_key="k" * 32, _env_file=None)
     assert settings.model_planning == settings.model_editing == "claude-haiku-5-5"

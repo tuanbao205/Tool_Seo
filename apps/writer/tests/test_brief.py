@@ -3,8 +3,8 @@
 import pytest
 from fakes import FakeBe  # noqa: F401  (fixture `be` là FakeBe)
 
-from writer.brief import UNREADABLE, build_brief
-from writer.models import OutlineBrief
+from writer.domain.brief import UNREADABLE, build_brief
+from writer.domain.models import OutlineBrief
 
 
 def article(**extra):
@@ -124,7 +124,7 @@ def test_references_come_from_matching_files(store, be, knowledge):
 
 
 def test_one_intent_line_is_unchanged():
-    from writer.context import intent_line, request_data
+    from writer.domain.context import intent_line, request_data
     one = article(style={})
     assert intent_line(one) == "commercial"
     assert intent_line(one | {"intents": ["commercial"], "intent_layout": "mixed"}) == "commercial"
@@ -133,7 +133,7 @@ def test_one_intent_line_is_unchanged():
 
 
 def test_several_intents_line_names_them_and_the_layout():
-    from writer.context import intent_line, request_data
+    from writer.domain.context import intent_line, request_data
     two = article(style={}, notes="", intents=["commercial", "transactional"])
     assert intent_line(two | {"intent_layout": "blocks"}) == "commercial + transactional. Bố cục: chia khối theo intent"
     assert intent_line(two | {"intent_layout": "mixed"}) == "commercial + transactional. Bố cục: trộn đều"
@@ -150,8 +150,8 @@ def test_brief_carries_the_intents_and_layout(store, be, knowledge):
 
 
 def test_reference_uses_research_mode_independent_of_page_type(be):
-    from writer.brief import reference
-    from writer.research_service import make_evidence_record
+    from writer.domain.brief import reference
+    from writer.services.research_service import make_evidence_record
 
     evidence = make_evidence_record("web", "Nguồn", "Chất liệu giấy", "https://example.com")
     assert evidence
@@ -166,7 +166,7 @@ def test_reference_uses_research_mode_independent_of_page_type(be):
 
 
 def test_render_facts_puts_products_after_company_and_changes_nothing_without_them():
-    from writer.context import render_facts
+    from writer.domain.context import render_facts
 
     base = render_facts({"facts": "Giao 2 ngày"}, {"brand": "Hupuna", "contact": "0987"})
     assert base == "Thông tin của Hupuna cho bài này:\nGiao 2 ngày\n\nThông tin công ty:\nThương hiệu: Hupuna\nLiên hệ: 0987"

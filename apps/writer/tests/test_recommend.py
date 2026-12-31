@@ -1,4 +1,4 @@
-from writer.evaluation import recommend
+from writer.domain.evaluation import recommend
 
 
 def test_no_rows_or_no_eligible_rows_returns_none():

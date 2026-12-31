@@ -1,7 +1,7 @@
-from writer.links import (
+from writer.domain.links import (
     FORBIDDEN_ANCHORS, LinkPick, Target, apply_links, check_picks, deterministic_picks, live_links, same_topic,
 )
-from writer.models import DraftLink
+from writer.domain.models import DraftLink
 
 INTRO = -1
 PARTS = {

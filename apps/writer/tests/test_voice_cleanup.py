@@ -1,7 +1,7 @@
 from fakes import HEADERS
 
-from writer.export_service import to_html
-from writer.voice_cleanup import clean_voice, strip_invisible
+from writer.services.export_service import to_html
+from writer.domain.voice_cleanup import clean_voice, strip_invisible
 
 
 def test_replaces_bureaucratic_phrases():

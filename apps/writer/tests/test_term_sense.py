@@ -1,11 +1,11 @@
 from unittest.mock import patch
 
 from fakes import HEADERS
-from writer.complete import add_reading_line, fill_internal_links
-from writer.draft_service import DraftService
-from writer.parts import Part
-from writer.site_products import is_named_by, names_other_use, names_place, names_same_use
-from writer.term_sense import sense_doc
+from writer.domain.complete import add_reading_line, fill_internal_links
+from writer.services.draft_service import DraftService
+from writer.domain.parts import Part
+from writer.domain.site_products import is_named_by, names_other_use, names_place, names_same_use
+from writer.domain.term_sense import sense_doc
 
 PAGES = [
     {"kind": "post", "title": "Những điều bạn cần biết về bìa carton lạnh", "url": "https://h/a", "summary": "Bìa cứng, mặt trắng mịn"},
@@ -60,7 +60,7 @@ def test_an_article_without_any_internal_link_gets_one_reading_line():
         {"heading": t, "level": 2, "linkTargets": [{"targetId": f"post:{i}", "title": t, "url": f"https://h/{i}", "kind": "post"}]}
         for i, t in enumerate(titles)]}}
     parts = [Part(-1, "Mở bài.", True), Part(0, "Lau sạch rồi dán.", True), Part(1, "So hai loại.", True)]
-    with patch("writer.draft_service.assemble", return_value={}):
+    with patch("writer.services.draft_service.assemble", return_value={}):
         named, _, added = service._name_pages({}, doc, parts, [], {"findings": []})
     assert added == 1
     assert titles[0] in named[1].text and named[2].text == "So hai loại."

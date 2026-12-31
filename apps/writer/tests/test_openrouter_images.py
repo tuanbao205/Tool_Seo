@@ -9,11 +9,11 @@ import pytest
 from PIL import Image
 
 from tests.fakes import NoLlm
-from writer.errors import ApiError
+from writer.infra.errors import ApiError
 from writer.images.config import ImageSettings
 from writer.images.openrouter import check_key, generate_image
 from writer.images.service import ImageService
-from writer.store import Store
+from writer.infra.store import Store
 
 
 def _png() -> bytes:

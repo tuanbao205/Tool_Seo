@@ -8,10 +8,10 @@ from fakes import HEADERS, FakeLlm, events, outline, report, section, sent
 def section_with_format(heading, fmt):
     return section(heading) | ({"format": fmt} if fmt else {})
 
-from writer import sse
-from writer.be_client import BeError
-from writer.brief import UNREADABLE
-from writer.llm import LlmError, LlmIncomplete
+from writer.infra import sse
+from writer.infra.be_client import BeError
+from writer.domain.brief import UNREADABLE
+from writer.infra.llm import LlmError, LlmIncomplete
 
 
 class RecordingLlm(FakeLlm):
@@ -155,7 +155,7 @@ def test_model_cannot_assign_a_different_carton_specification(client, be, llm):
 
 
 def test_outline_plans_internal_and_allowed_external_links_before_writing(client, be, llm, settings):
-    from writer.draft_service import section_packet
+    from writer.services.draft_service import section_packet
 
     settings.external_links = '[{"title":"Hướng dẫn đo thùng carton","url":"https://example.org/measuring"}]'
     be.targets = [
@@ -419,7 +419,7 @@ def test_keyword_card_edits_survive_save_ai_edit_fix_and_regenerate(client, be, 
 
 
 def test_a_section_level_given_as_an_h_tag_is_read_as_a_number():
-    from writer.models import OutlineSection
+    from writer.domain.models import OutlineSection
 
     section = OutlineSection(heading="Màng PE là gì", level="H2", angle="a", secondary=[], target_words=100, format="doan")
     assert section.level == 2
@@ -427,7 +427,7 @@ def test_a_section_level_given_as_an_h_tag_is_read_as_a_number():
 
 
 def test_a_section_without_a_level_defaults_to_h2():
-    from writer.models import OutlineSection
+    from writer.domain.models import OutlineSection
 
     assert OutlineSection(heading="x", angle="a", secondary=[], target_words=100, format="doan").level == 2
 
@@ -444,7 +444,7 @@ def test_user_can_add_a_page_of_our_site_but_not_of_another(client, llm, be):
 
 
 def test_user_can_plan_an_allowed_external_link_with_a_reading_purpose(client, llm, settings):
-    from writer.draft_service import section_packet
+    from writer.services.draft_service import section_packet
 
     detail = ready(client, llm, "Một")
     doc = detail["outline"]
@@ -573,7 +573,7 @@ def test_an_article_with_no_catalog_still_gets_an_outline(client, be, llm):
 
 
 def test_outline_coerces_dict_faq_items_to_strings():
-    from writer.models import Outline
+    from writer.domain.models import Outline
 
     outline = Outline.model_validate({
         "titles": ["T1", "T2", "T3"],
@@ -591,8 +591,8 @@ def test_outline_coerces_dict_faq_items_to_strings():
 
 
 def test_outline_h1_is_distinct_from_title_seo_and_falls_back_when_empty():
-    from writer.models import Outline
-    from writer.parts import Part, assemble
+    from writer.domain.models import Outline
+    from writer.domain.parts import Part, assemble
 
     parsed = Outline.model_validate({
         "titles": ["Hộp giấy cắt CNC: Báo giá & quy cách đặt in | Hupuna", "T2", "T3"],
@@ -663,8 +663,8 @@ def test_asking_the_assistant_does_not_need_the_article(client, llm, store):
 
 
 def test_a_title_only_keeps_a_count_the_outline_delivers():
-    from writer.models import Outline
-    from writer.outline_service import drop_false_counts
+    from writer.domain.models import Outline
+    from writer.services.outline_service import drop_false_counts
     plan = Outline.model_validate(outline("Chất liệu", "Kích thước", "Kiểu nắp", "Kết luận") | {
         "titles": ["7 Tiêu Chí Chọn Hộp Đựng Giày", "3 tiêu chí chọn hộp 5 lớp", "Hộp giày: top 9 kích thước chuẩn"], "h1": "5 bước chọn hộp"})
     drop_false_counts(plan, "hộp đựng giày")

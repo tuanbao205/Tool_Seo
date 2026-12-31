@@ -1,10 +1,10 @@
 from copy import deepcopy
 
 from fakes import FakeBe, FakeLlm, outline, report, section
-from writer.be_client import BeError
-from writer.outline_service import OutlineService
-from writer.research_service import build_topic_snapshot, snapshot_hash
-from writer.source_reader import SourceReadError
+from writer.infra.be_client import BeError
+from writer.services.outline_service import OutlineService
+from writer.services.research_service import build_topic_snapshot, snapshot_hash
+from writer.domain.source_reader import SourceReadError
 
 
 def topic(**extra):
@@ -66,8 +66,8 @@ def test_snapshot_content_is_copied_and_voice_time_and_outline_version_do_not_ch
 def test_store_persists_a_snapshot_with_its_outline_version_id():
     import mongomock
 
-    from writer.research_service import build_topic_snapshot, validate_topic_snapshot
-    from writer.store import Store
+    from writer.services.research_service import build_topic_snapshot, validate_topic_snapshot
+    from writer.infra.store import Store
 
     store = Store(mongomock.MongoClient().db)
     article_id = store.create_article({"focus_keyword": "thùng carton", "group_id": 36}, "u@x")

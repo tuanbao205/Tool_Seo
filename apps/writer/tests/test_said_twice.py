@@ -1,6 +1,6 @@
 """Câu nói lại y ý trong một đoạn thì bỏ."""
 
-from writer.parts import drop_said_twice
+from writer.domain.parts import drop_said_twice
 
 
 def test_the_fuller_of_two_sentences_that_say_the_same_stays():

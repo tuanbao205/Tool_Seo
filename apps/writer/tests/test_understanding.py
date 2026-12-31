@@ -1,8 +1,8 @@
 """The AI asks about a product it is not sure of, once, and what the person confirms wins over every other source."""
 from fakes import HEADERS
 
-from writer.brief import reference
-from writer.llm import LlmError
+from writer.domain.brief import reference
+from writer.infra.llm import LlmError
 
 TOPIC = "/writing/knowledge/understanding"
 CATALOG = [{"id": 1, "name": "Thùng carton đóng hàng", "url": "https://h/1", "description": "Dài 20 cm"},

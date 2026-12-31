@@ -5,10 +5,10 @@ import time
 import pytest
 from fakes import HEADERS, FakeLlm, events, outline, report, section
 
-from writer import draft_service
-from writer.draft_service import DraftService
-from writer.llm import LlmError, LlmIncomplete
-from writer.parts import spelled_figures
+from writer.services import draft_service
+from writer.services.draft_service import DraftService
+from writer.infra.llm import LlmError, LlmIncomplete
+from writer.domain.parts import spelled_figures
 
 
 @pytest.fixture(autouse=True)
@@ -267,7 +267,7 @@ def test_a_heading_written_inside_a_part_never_reaches_the_article(client, llm, 
 
 
 def test_section_packet_tells_the_writer_the_layout():
-    from writer.draft_service import section_packet
+    from writer.services.draft_service import section_packet
 
     doc = {"outline": {"sections": [
         {"heading": "Các loại", "level": 2, "angle": "Có mấy loại", "mustCover": [], "secondary": [], "targetWords": 200, "format": "bang"},
@@ -278,7 +278,7 @@ def test_section_packet_tells_the_writer_the_layout():
 
 
 def test_section_packet_limits_parent_h2_to_an_intro_for_its_own_children():
-    from writer.draft_service import section_packet
+    from writer.services.draft_service import section_packet
 
     doc = {"outline": {"sections": [
         section("Các loại", level=2), section("Màng đen", level=3), section("Màng trắng", level=3),
@@ -343,8 +343,8 @@ def test_a_failed_section_does_not_block_the_next_cluster(client, llm, store, be
 
 
 def test_section_packet_lists_written_sections_before_the_others():
-    from writer.parts import INTRO
-    from writer.draft_service import section_packet
+    from writer.domain.parts import INTRO
+    from writer.services.draft_service import section_packet
 
     doc = {"outline": {"sections": [section("Các loại"), section("Mục hai")]}}
     assert "Các mục đã viết" not in section_packet(doc, 1)
@@ -367,7 +367,7 @@ def test_regenerate_sees_the_other_sections_text(client, llm, store, be):
 
 
 def test_section_packet_marks_the_differentiating_section():
-    from writer.draft_service import section_packet
+    from writer.services.draft_service import section_packet
 
     doc = {"outline": {"sections": [
         {"heading": "Cách tính", "level": 2, "angle": "x", "mustCover": [], "secondary": [], "targetWords": 150, "differentiator": True},
@@ -463,7 +463,7 @@ def test_an_intro_without_the_keyword_is_rewritten_once(client, llm, store, be):
 
 
 def test_a_trim_must_be_shorter_and_keep_tables_keywords_and_most_figures():
-    from writer.draft_service import shorter_and_whole
+    from writer.services.draft_service import shorter_and_whole
 
     old = "thùng carton dày 3 mm, chịu 20 kg. " + "chữ " * 90
     good = "thùng carton dày 3 mm, chịu 20 kg. " + "chữ " * 50
@@ -476,7 +476,7 @@ def test_a_trim_must_be_shorter_and_keep_tables_keywords_and_most_figures():
 
 
 def test_refine_faq_keeps_questions_that_appear_twice():
-    from writer.draft_service import FAQ_DUPLICATE_ANSWER, refine_faq
+    from writer.services.draft_service import FAQ_DUPLICATE_ANSWER, refine_faq
 
     faq = [{"question": "Q?", "answer": "a1"}, {"question": "Q?", "answer": "a2"}, {"question": "R?", "answer": "b"}]
     findings = [{"ruleId": "WR-84", "message": FAQ_DUPLICATE_ANSWER, "quote": q} for q in ("Q?", "R?")]
@@ -602,7 +602,7 @@ def _two_intent_doc(intents=("commercial", "transactional")):
 
 
 def test_section_packet_tells_each_section_its_own_intent():
-    from writer.draft_service import section_packet
+    from writer.services.draft_service import section_packet
     doc = _two_intent_doc()
     assert "Ý định của mục này: transactional" in section_packet(doc, 1)
     assert "Ý định của mục này: commercial" in section_packet(doc, 0)
@@ -611,14 +611,14 @@ def test_section_packet_tells_each_section_its_own_intent():
 
 
 def test_the_intro_of_a_several_intent_article_gets_the_main_intent():
-    from writer.draft_service import section_packet
-    from writer.parts import INTRO
+    from writer.services.draft_service import section_packet
+    from writer.domain.parts import INTRO
     assert "Ý định chính của bài: commercial" in section_packet(_two_intent_doc(), INTRO)
 
 
 def test_a_one_intent_article_packet_has_no_intent_lines():
-    from writer.draft_service import section_packet
-    from writer.parts import INTRO
+    from writer.services.draft_service import section_packet
+    from writer.domain.parts import INTRO
     doc = _two_intent_doc(intents=("commercial",))
     for index in (0, 1, INTRO):
         packet = section_packet(doc, index)
@@ -695,7 +695,7 @@ def test_only_figures_in_words_are_found(text, found):
 
 
 def test_an_excerpt_already_in_the_shared_blocks_is_not_sent_again():
-    from writer.draft_service import section_packet
+    from writer.services.draft_service import section_packet
 
     excerpt = "Cuộn bóng khí khổ 20–150 cm <hạt 10 mm>"
     doc = {"evidence": [{"id": "ev_1", "title": "website: Cuộn bóng khí", "excerpt": excerpt}],
@@ -708,7 +708,7 @@ def test_an_excerpt_already_in_the_shared_blocks_is_not_sent_again():
 
 
 def test_a_section_is_told_which_page_it_can_link_to():
-    from writer.draft_service import section_packet
+    from writer.services.draft_service import section_packet
     section = {"heading": "Cấu tạo", "level": 2, "targetWords": 200, "mustCover": ["Sóng B"], "linkTargets": [
         {"targetId": "post:1", "title": "Hộp carton sóng là gì? Đặc điểm", "url": "https://h/1", "kind": "post"},
         {"targetId": "ext:0", "title": "Giấy trên Wikipedia", "url": "https://w/1", "kind": "external"}]}

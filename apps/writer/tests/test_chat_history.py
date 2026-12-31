@@ -1,4 +1,4 @@
-from writer.models import CHAT_TURN_LIMIT, DraftChatRequest, OutlineChatRequest
+from writer.domain.models import CHAT_TURN_LIMIT, DraftChatRequest, OutlineChatRequest
 
 
 def test_a_long_answer_does_not_block_the_next_message():

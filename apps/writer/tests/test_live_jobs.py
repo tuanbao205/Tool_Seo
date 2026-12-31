@@ -5,11 +5,11 @@ import pytest
 from fakes import HEADERS, KEY, FakeBe, report
 from fastapi.testclient import TestClient
 
-from writer.config import Settings
-from writer.llm import Llm
+from writer.infra.config import Settings
+from writer.infra.llm import Llm
 from writer.main import create_app
-from writer.prompts import Prompt
-from writer.store import Store
+from writer.infra.prompts import Prompt
+from writer.infra.store import Store
 from test_groups import prepared_snapshot
 
 
@@ -355,7 +355,7 @@ def test_live_refine_skips_blocked_draft_without_dispatching_provider(tmp_path):
 @pytest.mark.parametrize("snapshot_only", [False, True])
 def test_live_refine_keeps_previous_version_if_candidate_adds_blocker(tmp_path, monkeypatch, snapshot_only):
     from writer import draft_service
-    from writer.draft_service import DraftService
+    from writer.services.draft_service import DraftService
 
     client, store, _be, llm, group, article_id = make_live_client(
         tmp_path, [response("Mở đầu."), response("Nội dung cũ."), response(

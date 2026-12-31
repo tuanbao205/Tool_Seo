@@ -1,7 +1,7 @@
 import mongomock
 import pytest
 
-from writer.store import Store
+from writer.infra.store import Store
 
 
 def new_store() -> Store:

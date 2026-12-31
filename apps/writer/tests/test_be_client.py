@@ -3,7 +3,7 @@ import json
 import httpx
 import pytest
 
-from writer.be_client import BeClient, BeError
+from writer.infra.be_client import BeClient, BeError
 
 
 def client(handler):
@@ -30,7 +30,7 @@ def test_errors_become_be_error():
 
 
 def test_sends_a_jwt_the_api_can_verify_when_a_secret_is_set():
-    from writer.be_client import sign_jwt
+    from writer.infra.be_client import sign_jwt
 
     seen = {}
 

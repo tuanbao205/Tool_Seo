@@ -7,11 +7,11 @@ import mongomock
 import pytest
 from PIL import Image
 
-from writer.be_client import BeError
-from writer.errors import ApiError
-from writer.export_service import _figure_html, to_html
+from writer.infra.be_client import BeError
+from writer.infra.errors import ApiError
+from writer.services.export_service import _figure_html, to_html
 from writer.images import service as image_module
-from writer.store import Store
+from writer.infra.store import Store
 
 SITE_IMAGE = "https://hupuna.com/wp-content/uploads/hop.webp"
 

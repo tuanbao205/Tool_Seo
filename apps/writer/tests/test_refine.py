@@ -1,6 +1,6 @@
-from writer.models import ReviewEdit
-from writer.parts import Part
-from writer.refine import apply_edits
+from writer.domain.models import ReviewEdit
+from writer.domain.parts import Part
+from writer.domain.refine import apply_edits
 
 
 def edit(section, quote, replacement, kind="lap_y"):
@@ -71,8 +71,8 @@ def test_edits_apply_in_order_and_later_edits_see_earlier_ones():
 
 
 def test_edit_that_drops_the_last_keyword_is_skipped():
-    from writer.models import ReviewEdit
-    from writer.draft_service import Part
+    from writer.domain.models import ReviewEdit
+    from writer.services.draft_service import Part
     parts = [Part(index=0, text="Màng PE quấn pallet giữ hàng. Câu thừa.", complete=True)]
     cut = ReviewEdit(sectionIndex=0, quote="Màng PE quấn pallet giữ hàng.", replacement="Màng PE giữ hàng.", reason="x", kind="dai_dong")
     done, applied = apply_edits(parts, [cut], keep=("màng pe quấn pallet",))
@@ -94,14 +94,14 @@ def test_only_flagged_measurement_can_be_replaced_by_a_placeholder():
     assert apply_edits(original, [proposal], invalid_measurements=(quote,))[1]
 
 def test_fill_cannot_replace_a_different_placeholder_in_the_same_row():
-    from writer.refine import safe_fill
+    from writer.domain.refine import safe_fill
 
     target = "| [CẦN BỔ SUNG: giá] | [CẦN BỔ SUNG: số lượng] |"
     wrong = "| [CẦN BỔ SUNG: giá] | 500 cái |"
     assert not safe_fill(target, wrong, "500 cái", "[CẦN BỔ SUNG: giá]")
 
 def test_fill_preserves_measurements_already_in_the_sentence():
-    from writer.refine import safe_fill
+    from writer.domain.refine import safe_fill
 
     target = "Hộp dày 3 lớp, giá [CẦN BỔ SUNG: giá]."
     assert not safe_fill(target, "Giá 10.000đ.", "10.000đ")

@@ -4,7 +4,7 @@ from fakes import HEADERS
 from test_edit import post, put_links, read, written
 from test_draft import generate, ready
 
-from writer.llm import LlmError
+from writer.infra.llm import LlmError
 
 TARGETS = [
     {"id": "post:0", "title": "Hộp carton 5 lớp", "url": "https://x.vn/5-lop/", "kind": "post"},

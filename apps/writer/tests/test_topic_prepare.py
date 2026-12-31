@@ -3,8 +3,8 @@ import pytest
 from fastapi import HTTPException
 from fakes import section
 
-from writer.store import Store
-from writer.topic_prepare_service import TopicPrepareService
+from writer.infra.store import Store
+from writer.services.topic_prepare_service import TopicPrepareService
 
 
 class Settings:
@@ -30,7 +30,7 @@ def service():
 
 
 def install_outline_double(monkeypatch):
-    import writer.topic_prepare_service as module
+    import writer.services.topic_prepare_service as module
 
     class OutlineService:
         def __init__(self, *args): pass
@@ -80,7 +80,7 @@ def test_unknown_outcome_can_only_be_read_and_is_never_reposted():
 
 @pytest.mark.parametrize("section_count", [12, 13])
 def test_fake_outline_call_enforces_the_live_section_limit(monkeypatch, section_count):
-    import writer.topic_prepare_service as module
+    import writer.services.topic_prepare_service as module
 
     class FakeLlm(Llm):
         def live_request(self, task, prompt, cached, user, output_token_limit):
@@ -152,7 +152,7 @@ def test_provider_usage_or_response_mismatch_is_saved_for_settlement(monkeypatch
 
 
 def test_a_failure_before_the_provider_call_is_not_an_unknown_outcome(monkeypatch):
-    import writer.topic_prepare_service as module
+    import writer.services.topic_prepare_service as module
 
     class BrokenOutlineService:
         def __init__(self, *args): pass

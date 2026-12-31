@@ -8,11 +8,11 @@ from fastapi.testclient import TestClient
 from pymongo.errors import PyMongoError
 
 from tests.test_llm import Answer, FakeClient, FakeStream, tool
-from writer.ai_settings import AiSettings, open_sealed
-from writer.be_client import BeError
-from writer.llm import MODEL_OVERRIDE, Llm, LlmError, ModelChoiceMiddleware, stream_with_model, use_model
-from writer.prompts import Prompt
-from writer.sse import sse
+from writer.infra.ai_settings import AiSettings, open_sealed
+from writer.infra.be_client import BeError
+from writer.infra.llm import MODEL_OVERRIDE, Llm, LlmError, ModelChoiceMiddleware, stream_with_model, use_model
+from writer.infra.prompts import Prompt
+from writer.infra.sse import sse
 
 SECRET = "k" * 32
 # Sealed by apps/api/src/core/llm/secret-box.ts, so both services are checked against one text.

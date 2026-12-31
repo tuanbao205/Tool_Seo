@@ -4,7 +4,7 @@ import pytest
 
 from fakes import HEADERS, outline, report
 from test_group_approval import add_draft, select
-from writer.research_service import build_topic_snapshot
+from writer.services.research_service import build_topic_snapshot
 
 
 @pytest.mark.parametrize("keywords", [

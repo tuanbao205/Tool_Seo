@@ -2,8 +2,8 @@ from fakes import HEADERS
 from test_draft import ready
 from test_export import written
 
-from writer.be_client import BeError
-from writer.rename_keyword import swap
+from writer.infra.be_client import BeError
+from writer.domain.rename_keyword import swap
 
 OLD, NEW = "phần mền gộp zalo", "phần mềm gộp zalo"
 
@@ -35,7 +35,7 @@ def test_a_failed_check_leaves_the_article_as_it_was(client, llm, store, be, mon
     def broken(*args, **kwargs):
         raise BeError("hỏng")
 
-    monkeypatch.setattr("writer.outline_service.OutlineService.save", broken)
+    monkeypatch.setattr("writer.services.outline_service.OutlineService.save", broken)
     assert rename(client, article, "hộp carton").status_code == 502
     after = store.get_article(article)
     assert {k: after[k] for k in ("focus_keyword", "status", "outline_version_id")} == {k: before[k] for k in ("focus_keyword", "status", "outline_version_id")}

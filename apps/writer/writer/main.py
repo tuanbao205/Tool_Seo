@@ -3,21 +3,21 @@ from fastapi import APIRouter, Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from writer import routes_articles, routes_assistant, routes_draft, routes_groups, routes_jobs, routes_knowledge, routes_templates, routes_topic_prepare
-from writer.assistant_service import AssistantService
-from writer.auth import require_internal_key
-from writer.be_client import BeClient, make_be_client
-from writer.claude_cli import OwnerModelMiddleware
-from writer.config import Settings
-from writer.errors import ApiError
-from writer.group_repository import GroupRepository
+from writer.routes import routes_articles, routes_assistant, routes_draft, routes_groups, routes_jobs, routes_knowledge, routes_templates, routes_topic_prepare
+from writer.services.assistant_service import AssistantService
+from writer.infra.auth import require_internal_key
+from writer.infra.be_client import BeClient, make_be_client
+from writer.infra.claude_cli import OwnerModelMiddleware
+from writer.infra.config import Settings
+from writer.infra.errors import ApiError
+from writer.infra.group_repository import GroupRepository
 from writer.images import routes as image_routes
 from writer.images.config import ImageSettings
-from writer.job_service import WritingJobService
-from writer.llm import Llm, ModelChoiceMiddleware, make_llm
-from writer.presence import Presence
-from writer.store import Store
-from writer.topic_prepare_service import TopicPrepareService
+from writer.services.job_service import WritingJobService
+from writer.infra.llm import Llm, ModelChoiceMiddleware, make_llm
+from writer.domain.presence import Presence
+from writer.infra.store import Store
+from writer.services.topic_prepare_service import TopicPrepareService
 
 
 def _error(status: int, code: str, message: str) -> JSONResponse:

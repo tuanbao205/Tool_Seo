@@ -2,12 +2,12 @@
 from fakes import FakeBe
 from test_draft import ready, run_refine
 
-from writer.be_client import BeError
-from writer.complete import CompleteEdit
-from writer.factcheck import FAQ_START, apply_factcheck, unsupported
-from writer.models import Outline
-from writer.parts import Part
-from writer.product_profile import product_profile
+from writer.infra.be_client import BeError
+from writer.domain.complete import CompleteEdit
+from writer.domain.factcheck import FAQ_START, apply_factcheck, unsupported
+from writer.domain.models import Outline
+from writer.domain.parts import Part
+from writer.domain.product_profile import product_profile
 
 TAPE = [{"id": 1, "name": "Băng dính vàng đục", "url": "https://h/1"}, {"id": 2, "name": "Băng dính trắng trong", "url": "https://h/2"}]
 FILM = [{"id": n, "name": f"Màng PE khổ {n}cm", "url": f"https://h/{n}", "price": str(n * 1000), "attributes": [],

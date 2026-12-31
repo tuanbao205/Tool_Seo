@@ -1,5 +1,5 @@
-from writer.be_client import BeError
-from writer.llm import LlmError
+from writer.infra.be_client import BeError
+from writer.infra.llm import LlmError
 
 KEY = "k" * 32
 HEADERS = {"x-internal-key": KEY, "x-user-email": "u@x"}

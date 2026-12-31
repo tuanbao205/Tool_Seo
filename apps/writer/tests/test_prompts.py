@@ -1,6 +1,6 @@
 """Prompt bài nhiều ý định: các nhánh theo ý định đọc ý định của từng mục, bài một ý định giữ cách cũ."""
 
-from writer.prompts import load_prompt
+from writer.infra.prompts import load_prompt
 
 
 def test_prose_checks_reach_writing_and_edits():

@@ -1,7 +1,7 @@
 """Line breaks an AI wrote as the characters "\\n" never reach the saved article or the copy for WordPress."""
 
-from writer.export_service import to_html
-from writer.line_breaks import real_breaks, with_real_breaks
+from writer.services.export_service import to_html
+from writer.domain.line_breaks import real_breaks, with_real_breaks
 
 BROKEN = "Bảng khổ cuộn:\\n\\n| Khổ | Dùng cho |\\n| :--- | :--- |\\n| 20 cm | Mỹ phẩm |\\n\\n- Ý một\\n- Ý hai"
 

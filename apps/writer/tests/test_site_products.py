@@ -1,4 +1,4 @@
-from writer.site_products import match_products
+from writer.domain.site_products import match_products
 
 
 PRODUCTS = [
@@ -28,7 +28,7 @@ def ids(products):
 
 
 def test_focus_keyword_match_comes_before_name_match():
-    from writer.site_products import select_products
+    from writer.domain.site_products import select_products
 
     # id 2 matches by focus keyword only; ids 1 and 4 match the keyword and the name.
     found = select_products(CATALOG, ["thùng carton"], None)
@@ -37,7 +37,7 @@ def test_focus_keyword_match_comes_before_name_match():
 
 
 def test_two_products_with_one_focus_keyword_are_both_listed_once_by_id():
-    from writer.site_products import select_products
+    from writer.domain.site_products import select_products
 
     found = ids(select_products(CATALOG, ["hộp carton đóng hàng"], None))
     assert found[:2] == [1, 4]
@@ -45,13 +45,13 @@ def test_two_products_with_one_focus_keyword_are_both_listed_once_by_id():
 
 
 def test_a_longer_keyword_still_finds_the_product_whose_focus_keyword_it_contains():
-    from writer.site_products import select_products
+    from writer.domain.site_products import select_products
 
     assert ids(select_products(CATALOG, ["thùng carton 5 lớp giá rẻ"], None))[0] == 2
 
 
 def test_chosen_ids_are_used_as_given_and_unknown_ids_are_dropped():
-    from writer.site_products import select_products
+    from writer.domain.site_products import select_products
 
     assert ids(select_products(CATALOG, ["băng keo"], [4, 1])) == [4, 1]
     assert select_products(CATALOG, ["băng keo"], []) == []
@@ -59,13 +59,13 @@ def test_chosen_ids_are_used_as_given_and_unknown_ids_are_dropped():
 
 
 def test_without_focus_keywords_only_the_named_product_is_used():
-    from writer.site_products import select_products
+    from writer.domain.site_products import select_products
 
     assert [p["name"] for p in select_products(PRODUCTS, ["khay xốp foam"], None)] == ["Khay xốp foam PE"]
 
 
 def test_a_product_that_only_shares_part_of_the_name_is_not_used():
-    from writer.site_products import select_products
+    from writer.domain.site_products import select_products
 
     products = [
         {"id": 1, "name": "Khay carton đựng gà quay, vịt quay size 25x25x5cm", "focusKeyword": "Khay carton đựng gà"},
@@ -88,7 +88,7 @@ def product(**extra):
 
 
 def test_section_lists_only_name_url_and_price_under_a_dated_header():
-    from writer.site_products import render_products_section
+    from writer.domain.site_products import render_products_section
 
     text = render_products_section([product(price="12000")])
     assert text.splitlines() == [
@@ -102,14 +102,14 @@ def test_section_lists_only_name_url_and_price_under_a_dated_header():
 
 
 def test_section_has_no_price_line_for_a_product_without_price():
-    from writer.site_products import render_products_section
+    from writer.domain.site_products import render_products_section
 
     assert "Giá" not in render_products_section([product()])
     assert render_products_section([]) == ""
 
 
 def test_each_price_stays_under_its_own_product_name():
-    from writer.site_products import render_products_section
+    from writer.domain.site_products import render_products_section
 
     text = render_products_section([
         product(id=1, name="Hộp A", price="1000"),
@@ -121,7 +121,7 @@ def test_each_price_stays_under_its_own_product_name():
 
 
 def test_the_reference_doc_has_specs_and_description_but_never_the_price():
-    from writer.site_products import render_product_doc
+    from writer.domain.site_products import render_product_doc
 
     doc = render_product_doc(product(price="12000"))
     assert doc["name"] == "website: Hộp carton 3 lớp"
@@ -133,7 +133,7 @@ def test_the_reference_doc_has_specs_and_description_but_never_the_price():
 
 
 def test_a_long_description_is_cut_at_a_line_and_keeps_the_specs():
-    from writer.site_products import PRODUCT_LIMIT, render_product_doc
+    from writer.domain.site_products import PRODUCT_LIMIT, render_product_doc
 
     rows = "\n".join(f"Dòng bảng {i} | " + "x" * 60 for i in range(300))
     text = render_product_doc(product(description=rows))["text"]
@@ -144,8 +144,8 @@ def test_a_long_description_is_cut_at_a_line_and_keeps_the_specs():
 
 
 def test_selected_products_are_empty_in_research_mode_and_when_the_catalog_fails(be):
-    from writer.be_client import BeError
-    from writer.site_products import selected_products
+    from writer.infra.be_client import BeError
+    from writer.domain.site_products import selected_products
 
     be.products_data = [product()]
     article = {"focus_keyword": "hộp carton 3 lớp", "secondary": [], "product_ids": None, "research_mode": False}

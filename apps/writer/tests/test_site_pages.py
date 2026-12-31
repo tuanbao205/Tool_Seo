@@ -4,12 +4,12 @@ import httpx
 import pytest
 from fakes import FakeBe
 
-from writer import outside
-from writer.draft_service import section_packet
-from writer.outline_service import OutlineService
-from writer.parts import unwrap_page_names
-from writer.site_pages import SitePages, notes_of
-from writer.site_products import is_near_product, names_other_season, names_other_use, things_named
+from writer.domain import outside
+from writer.services.draft_service import section_packet
+from writer.services.outline_service import OutlineService
+from writer.domain.parts import unwrap_page_names
+from writer.domain.site_pages import SitePages, notes_of
+from writer.domain.site_products import is_near_product, names_other_season, names_other_use, things_named
 
 REAL_GET = outside._get  # before conftest puts its stand-in there
 BAG = {"title": "Túi bóng khí 2 lớp chống sốc", "url": "https://hupuna.com/tui-bong-khi", "kind": "product"}
@@ -74,7 +74,7 @@ def test_a_post_is_read_from_the_website_and_kept(monkeypatch):
         body = "<div>5/5</div><h2>Cấu tạo</h2><p>Hộp nắp gài 2 đầu là hộp giấy có hai nắp đóng mở ở hai đầu, dễ gấp.</p>"
         return httpx.Response(200, json=[{"content": {"rendered": body}}])
 
-    monkeypatch.setattr("writer.outside._get", get)
+    monkeypatch.setattr("writer.domain.outside._get", get)
     pages = SitePages(FakeBe(), "https://hupuna.com")
     target = {"title": "Hộp nắp gài 2 đầu", "url": "https://hupuna.com/hop-nap-gai-2-dau", "kind": "post"}
     assert "hai nắp đóng mở" in pages.notes(target) and "Trang có các phần: Cấu tạo" in pages.notes(target)

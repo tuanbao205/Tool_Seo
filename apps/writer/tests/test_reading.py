@@ -2,11 +2,11 @@
 
 from fakes import HEADERS, outline, section
 
-from writer.export_service import to_html
-from writer.factcheck import unsupported
-from writer.models import Outline
-from writer.outline_service import drop_faq_sections
-from writer.reading import cited_sources, ensure_conclusion, fill_faq, fill_ideas, fit_lengths, fix_formats, reading_facts, reading_packet
+from writer.services.export_service import to_html
+from writer.domain.factcheck import unsupported
+from writer.domain.models import Outline
+from writer.services.outline_service import drop_faq_sections
+from writer.domain.reading import cited_sources, ensure_conclusion, fill_faq, fill_ideas, fit_lengths, fix_formats, reading_facts, reading_packet
 
 
 def source(**more):

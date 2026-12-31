@@ -1,4 +1,4 @@
-from writer.evaluation import assess
+from writer.domain.evaluation import assess
 
 
 def snapshot(text="Chiều dài sản phẩm là 20 cm.", competitor_texts=None):

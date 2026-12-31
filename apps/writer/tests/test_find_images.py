@@ -2,9 +2,9 @@ from types import SimpleNamespace
 
 from fakes import FakeLlm
 
-from writer.be_client import BeError
+from writer.infra.be_client import BeError
 from writer.images.find import find_images
-from writer.models import ImageIdea
+from writer.domain.models import ImageIdea
 
 DRAFT = {"focusKeyword": "hộp gỗ đựng rượu", "title": "Hộp gỗ", "sections": [{"heading": "Chất liệu"}]}
 IMAGES = [ImageIdea(shot="Hộp mở nắp", alt="a", section_index=-1), ImageIdea(shot="Cạnh gỗ", alt="b", section_index=0)]

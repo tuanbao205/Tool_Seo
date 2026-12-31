@@ -8,10 +8,10 @@ from fastapi import FastAPI
 from fastapi.responses import StreamingResponse
 from fastapi.testclient import TestClient
 
-from writer.claude_cli import IMAGES, PASSWORD, ClaudeCliClient, OwnerModelMiddleware, with_images
-from writer.errors import ApiError
-from writer.llm import MODEL_OVERRIDE
-from writer.openai_compat import OpenAiCompatError
+from writer.infra.claude_cli import IMAGES, PASSWORD, ClaudeCliClient, OwnerModelMiddleware, with_images
+from writer.infra.errors import ApiError
+from writer.infra.llm import MODEL_OVERRIDE
+from writer.infra.openai_compat import OpenAiCompatError
 
 
 def client(events: list[tuple[str, dict]], seen: list, status: int = 200) -> ClaudeCliClient:

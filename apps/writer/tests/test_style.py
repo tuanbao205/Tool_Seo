@@ -1,7 +1,7 @@
 import pytest
 
 from fakes import HEADERS, events, outline, section, sent
-from writer.style import DEFAULT, shape_findings, style_lines
+from writer.domain.style import DEFAULT, shape_findings, style_lines
 
 NEW = {"focusKeyword": "thùng carton", "groupId": 36}
 

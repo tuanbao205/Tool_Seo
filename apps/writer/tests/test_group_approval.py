@@ -3,8 +3,8 @@ from threading import Barrier
 
 from fakes import HEADERS, outline, report
 
-from writer.group_repository import content_hash
-from writer.research_service import build_topic_snapshot
+from writer.infra.group_repository import content_hash
+from writer.services.research_service import build_topic_snapshot
 
 
 def prepared_snapshot():

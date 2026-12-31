@@ -1,4 +1,4 @@
-from writer.knowledge import MAX_CHARS, load_knowledge
+from writer.domain.knowledge import MAX_CHARS, load_knowledge
 
 
 def put(tmp_path, name, text, encoding="utf-8"):

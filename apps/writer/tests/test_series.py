@@ -4,9 +4,9 @@ import time
 
 from fakes import HEADERS, outline, report
 
-from writer.errors import ApiError
-from writer.series_service import write_whole
-from writer.sse import event
+from writer.infra.errors import ApiError
+from writer.services.series_service import write_whole
+from writer.infra.sse import event
 
 FORM = {"focusKeyword": "thùng carton", "groupId": 1, "intent": "informational", "notes": "Viết cho shop nhỏ", "ideaLinkUrls": []}
 

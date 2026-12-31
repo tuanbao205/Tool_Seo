@@ -1,7 +1,7 @@
-from writer.complete import add_reading_line
-from writer.context import render_facts
-from writer.export_service import CONTACT_FORM_SHORTCODE, _contact_cta_text, to_html
-from writer.site_brand import is_satellite_article, satellite_brand_block
+from writer.domain.complete import add_reading_line
+from writer.domain.context import render_facts
+from writer.services.export_service import CONTACT_FORM_SHORTCODE, _contact_cta_text, to_html
+from writer.domain.site_brand import is_satellite_article, satellite_brand_block
 
 
 def test_main_site_and_legacy_articles_keep_hupuna_behavior():

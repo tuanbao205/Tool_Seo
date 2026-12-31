@@ -2,7 +2,7 @@ import json
 
 from fakes import HEADERS, report
 from test_edit import post, read, written
-from writer.export_service import to_html
+from writer.services.export_service import to_html
 
 
 def approve(client, article, version=None):
@@ -33,7 +33,7 @@ def test_approve_does_not_call_judge(client, llm, store, be):
 
 
 def test_an_unfinished_part_refuses_approval(client, llm, store, be):
-    from writer.llm import LlmIncomplete
+    from writer.infra.llm import LlmIncomplete
 
     article = written(client, llm, store, be, parts=[["Mở."], ["Một."], ["nửa", LlmIncomplete("x")]], final=report())
     assert approve(client, article).json()["code"] == "INCOMPLETE"
@@ -79,7 +79,7 @@ def test_export_rechecks_allowed_external_destinations(client, llm, store, be, s
 
 
 def test_export_has_faq_schema():
-    from writer.export_service import faq_schema
+    from writer.services.export_service import faq_schema
 
     script = faq_schema([{"question": "Có bền?", "answer": "Bền </script>."}, {"question": "Trống?", "answer": " "}])
     assert script.startswith('<script type="application/ld+json">') and script.count("</script>") == 1
@@ -199,7 +199,7 @@ def test_without_links_the_html_is_what_it_was():
 
 
 def test_cluster_lists_one_article_per_related_keyword(client, llm, store, be):
-    from writer.export_service import ExportService
+    from writer.services.export_service import ExportService
 
     article = store.get_article(written(client, llm, store, be, final=report()))
     for keyword, status in (("thùng carton nắp gài", "draft"), ("Thùng carton nắp gài", "approved"), ("thùng carton 5 lớp", "draft"),
@@ -210,7 +210,7 @@ def test_cluster_lists_one_article_per_related_keyword(client, llm, store, be):
 
 
 def test_inbound_links_use_a_different_anchor_for_each_old_page(client, llm, store, be):
-    from writer.export_service import ExportService
+    from writer.services.export_service import ExportService
 
     article = {**store.get_article(written(client, llm, store, be, final=report())), "secondary": ["hộp carton đóng hàng", "giá"]}
     be.targets = [{"id": i, "kind": "post", "title": f"Thùng carton loại {i}", "url": f"https://hupuna.com/{slug}/"}

@@ -7,9 +7,9 @@ import pytest
 from fakes import HEADERS, events, outline
 from test_reading import reading
 
-from writer.claude_cli import PASSWORD, PROVIDER
-from writer.llm import MODEL_OVERRIDE
-from writer.research_service import ResearchService
+from writer.infra.claude_cli import PASSWORD, PROVIDER
+from writer.infra.llm import MODEL_OVERRIDE
+from writer.services.research_service import ResearchService
 
 FOUND = {"summary": "Khay giấy", "facts": [
     {"text": "Khay giấy cứng giữ dáng tốt.", "sourceUrl": "https://a.vn/khay", "excerpt": "Khay giấy cứng giữ dáng tốt."}],
@@ -40,9 +40,9 @@ def test_the_owners_claude_reads_the_web_and_no_shared_key_is_used():
 @pytest.mark.parametrize("read,searches", [(True, 0), (False, 1)])
 def test_the_web_is_not_searched_again_after_the_top_pages_were_read(client, llm, be, monkeypatch, read, searches):
     ran = []
-    monkeypatch.setattr("writer.outline_service.product_profile", lambda *args: {"listed": False})
-    monkeypatch.setattr("writer.outline_service.reading_of", lambda *args: reading() if read else None)
-    monkeypatch.setattr("writer.outline_service.ResearchService.run", lambda self, article: ran.append(1) or {"summary": "", "facts": [], "sources": []})
+    monkeypatch.setattr("writer.services.outline_service.product_profile", lambda *args: {"listed": False})
+    monkeypatch.setattr("writer.services.outline_service.reading_of", lambda *args: reading() if read else None)
+    monkeypatch.setattr("writer.services.outline_service.ResearchService.run", lambda self, article: ran.append(1) or {"summary": "", "facts": [], "sources": []})
     article = client.post("/writing/articles", json={"focusKeyword": "xốp nổ", "groupId": 1}, headers=HEADERS).json()["id"]
     llm.answers = [outline(), outline()]
     assert events(client.post(f"/writing/articles/{article}/outline/generate", headers=HEADERS))[-1][0] == "done"

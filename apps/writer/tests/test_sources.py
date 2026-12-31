@@ -1,4 +1,4 @@
-from writer.sources import build_sources
+from writer.domain.sources import build_sources
 
 
 def product(i, description="mô tả", attributes=()):

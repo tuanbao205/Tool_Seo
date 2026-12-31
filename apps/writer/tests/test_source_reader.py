@@ -1,9 +1,9 @@
 import httpx
 import pytest
 
-from writer import source_reader
-from writer.config import Settings
-from writer.source_reader import SourceReadError, SourceReader
+from writer.domain import source_reader
+from writer.infra.config import Settings
+from writer.domain.source_reader import SourceReadError, SourceReader
 
 PAGE = """<html><head><title>Hộp carton - cách chọn đúng loại | Hupuna</title>
 <meta name="description" content="Cách chọn hộp carton"></head>

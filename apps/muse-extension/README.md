@@ -6,9 +6,9 @@ Chrome Extension Manifest V3 tạo ảnh bằng phiên Muse đang đăng nhập 
 
 ### Cài lần đầu
 
-1. Lấy mã nguồn dự án về máy và giải nén nếu tải dưới dạng ZIP.
+1. Tải `muse-image-bridge.zip` từ mục **Hướng dẫn cài Muse Extension** trên Web App rồi giải nén vào một thư mục cố định trên máy.
 2. Trên Chrome, mở `chrome://extensions` rồi bật **Developer mode** ở góc trên bên phải.
-3. Chọn **Load unpacked**. Chọn đúng thư mục `apps/muse-extension` — thư mục này phải chứa file `manifest.json` ngay bên trong.
+3. Chọn **Load unpacked** rồi chọn thư mục vừa giải nén — thư mục này phải chứa file `manifest.json` ngay bên trong. Không chọn file ZIP.
 4. Kiểm tra thẻ **Muse Image Bridge** xuất hiện và đang bật.
 5. Mở `https://muse.ai/` và đăng nhập tài khoản Muse cá nhân trong Chrome.
 6. Mở Web App:
@@ -16,9 +16,9 @@ Chrome Extension Manifest V3 tạo ảnh bằng phiên Muse đang đăng nhập 
    - Với domain production, mở Web App, bấm biểu tượng Extension trên thanh công cụ Chrome rồi chọn **Cho phép trang này**. Chấp nhận hộp thoại quyền của Chrome.
 7. Tải lại tab Web App. Vào **Thư viện ảnh AI** và kiểm tra trạng thái Extension đã kết nối.
 
-### Cập nhật Extension sau khi pull code mới
+### Cập nhật Extension
 
-1. Đảm bảo Chrome Extension đang trỏ tới thư mục `apps/muse-extension` của bản code mới.
+1. Tải ZIP mới từ Web App và giải nén đè vào thư mục Extension đã cài. Nếu chọn thư mục khác, hãy xóa bản cài cũ rồi dùng **Load unpacked** để chọn thư mục mới.
 2. Mở `chrome://extensions` và bấm nút **Reload** trên thẻ Muse Image Bridge.
 3. Tải lại tab Web App để trang kết nối lại với Extension.
 

@@ -354,22 +354,11 @@ export default function ImagesPage() {
         <details className="mt-3 border-t border-line pt-3 text-sm">
           <summary className="cursor-pointer font-medium text-text">Hướng dẫn cài Muse Extension</summary>
           <ol className="mt-2 list-decimal space-y-1 pl-5 text-muted">
-            <li>
-              Tải mã nguồn dự án từ{" "}
-              <a
-                className="text-accent underline"
-                href="https://gitlab.com/nducduydev/hupuna-seo/-/archive/develop/hupuna-seo-develop.zip"
-                target="_blank"
-                rel="noreferrer"
-              >
-                GitLab
-              </a>{" "}
-              rồi giải nén.
-            </li>
-            <li>Mở <code>chrome://extensions</code>, bật Developer mode, chọn Load unpacked rồi chọn thư mục <code>apps/muse-extension</code> có file <code>manifest.json</code>.</li>
+            <li><a className="text-accent underline" href="/muse-image-bridge.zip" download="muse-image-bridge.zip">Tải ZIP Muse Image Bridge</a> rồi giải nén vào một thư mục cố định.</li>
+            <li>Mở <code>chrome://extensions</code>, bật Developer mode, chọn Load unpacked rồi chọn thư mục vừa giải nén có file <code>manifest.json</code>. Không chọn file ZIP.</li>
             <li>Mở <a className="text-accent underline" href="https://muse.ai/" target="_blank" rel="noreferrer">muse.ai</a> và đăng nhập tài khoản Muse.</li>
             <li>Trên domain production, bấm biểu tượng Extension, chọn <strong>Cho phép trang này</strong> và chấp nhận quyền Chrome. Localhost đã được cho phép sẵn.</li>
-            <li>Tải lại trang này. Khi cập nhật code, reload Extension tại <code>chrome://extensions</code> rồi tải lại Web App.</li>
+            <li>Tải lại trang này. Khi có bản mới, tải ZIP mới, giải nén đè vào thư mục đã cài, reload Extension tại <code>chrome://extensions</code> rồi tải lại Web App.</li>
           </ol>
           <p className="mt-2 text-xs text-muted">Không cần chạy Python muse2api. Nếu không kết nối được, hãy kiểm tra Extension đang bật và domain đã được cấp quyền.</p>
         </details>

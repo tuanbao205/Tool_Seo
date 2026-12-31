@@ -3,7 +3,7 @@
  * Plugin Name: Hupuna SEO Tool Bridge
  * Plugin URI: https://tool-seo-web.vercel.app
  * Description: Mở REST API cho Rank Math SEO (Title, Description, Focus Keyword), CORS an toàn và trang Cài đặt để Tool SEO đẩy bản nháp bài viết bằng Mật khẩu ứng dụng.
- * Version: 1.1.0
+ * Version: 1.2.0
  * Author: Hupuna
  * Author URI: https://hupuna.com
  * Requires at least: 5.6
@@ -14,7 +14,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('HUPUNA_SEO_BRIDGE_VERSION', '1.1.0');
+define('HUPUNA_SEO_BRIDGE_VERSION', '1.2.0');
 define('HUPUNA_SEO_BRIDGE_OPTION', 'hupuna_seo_bridge_options');
 define('HUPUNA_SEO_BRIDGE_LOGS', 'hupuna_seo_bridge_logs');
 
@@ -115,7 +115,7 @@ function hupuna_seo_send_cors_headers() {
         return;
     }
     header('Access-Control-Allow-Origin: ' . $origin);
-    header('Access-Control-Allow-Methods: GET, POST, PUT, OPTIONS');
+    header('Access-Control-Allow-Methods: GET, POST, PUT, PATCH, DELETE, OPTIONS');
     header('Access-Control-Allow-Headers: Authorization, Content-Type, Content-Disposition, X-WP-Nonce, X-Hupuna-Seo-Tool');
     header('Access-Control-Expose-Headers: X-WP-Total, X-WP-TotalPages');
     header('Vary: Origin');
@@ -191,16 +191,17 @@ add_action('init', function () {
     if (empty($opts['enabled']) || empty($opts['enable_rank_math'])) {
         return;
     }
-    $meta_keys  = array('rank_math_title', 'rank_math_description', 'rank_math_focus_keyword');
+    $meta_keys  = array('rank_math_title', 'rank_math_description', 'rank_math_focus_keyword', 'rank_math_seo_score');
     $post_types = array('post', 'page');
 
     foreach ($post_types as $post_type) {
         foreach ($meta_keys as $key) {
+            $is_score = ($key === 'rank_math_seo_score');
             register_post_meta($post_type, $key, array(
                 'show_in_rest'      => true,
                 'single'            => true,
-                'type'              => 'string',
-                'sanitize_callback' => 'sanitize_text_field',
+                'type'              => $is_score ? 'integer' : 'string',
+                'sanitize_callback' => $is_score ? 'absint' : 'sanitize_text_field',
                 'auth_callback'     => function () {
                     return current_user_can('edit_posts');
                 },

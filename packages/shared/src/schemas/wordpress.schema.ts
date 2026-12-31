@@ -80,6 +80,7 @@ export const WpPublishRecordSchema = z.object({
   updatedAt: z.string(),
   wpPublishedAt: z.string().nullable().default(null),
   lastSyncedAt: z.string().nullable().default(null),
+  rankMathScore: z.number().int().min(0).max(100).nullable().default(null),
 });
 export type WpPublishRecord = z.infer<typeof WpPublishRecordSchema>;
 
@@ -96,6 +97,7 @@ export const RecordWpPublishSchema = z.object({
   editUrl: z.string().trim().min(1).max(500),
   liveUrl: z.string().trim().max(500).default(""),
   wpPublishedAt: z.string().nullable().optional(),
+  rankMathScore: z.number().int().min(0).max(100).nullable().optional(),
 });
 export type RecordWpPublish = z.infer<typeof RecordWpPublishSchema>;
 
@@ -108,6 +110,9 @@ export const SyncWpPublishStatusSchema = z.object({
         liveUrl: z.string().max(500).optional(),
         wpPublishedAt: z.string().nullable().optional(),
         articleTitle: z.string().trim().max(300).optional(),
+        slug: z.string().trim().max(200).optional(),
+        focusKeyword: z.string().trim().max(200).optional(),
+        rankMathScore: z.number().int().min(0).max(100).nullable().optional(),
       }),
     )
     .min(1)

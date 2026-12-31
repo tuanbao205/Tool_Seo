@@ -49,6 +49,11 @@ export class WordpressController {
     return this.service.listSites();
   }
 
+  @Get('sites/:id')
+  getSite(@Param('id') id: string) {
+    return this.service.getSite(id);
+  }
+
   @Post('sites')
   createSite(@Body() body: unknown) {
     return this.service.createSite(parseBody(CreateWpSiteSchema, body));

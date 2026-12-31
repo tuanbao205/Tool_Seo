@@ -169,6 +169,20 @@ export class WordpressService implements OnModuleInit {
     );
   }
 
+  async getSite(id: string): Promise<WpSite> {
+    const [doc, count] = await Promise.all([
+      this.sites.findOne({ _id: id }),
+      this.publishes.countDocuments({ siteId: id }),
+    ]);
+    if (!doc) {
+      throw new NotFoundException(`Không tìm thấy website ${id}`);
+    }
+    const mainStats = this.siteLinks.isMainSiteUrl(doc.siteUrl)
+      ? this.siteLinks.mainCatalogStats()
+      : undefined;
+    return toSiteDto(doc, count, mainStats);
+  }
+
   async createSite(body: CreateWpSite): Promise<WpSite> {
     const siteUrl = normalizeWpOrigin(body.siteUrl);
     const existing = await this.sites.findOne({ siteUrl });
@@ -498,6 +512,9 @@ export class WordpressService implements OnModuleInit {
             updatedAt: now,
             wpPublishedAt: nextPublishedAt,
             lastSyncedAt: now,
+            ...(body.rankMathScore !== undefined
+              ? { rankMathScore: body.rankMathScore }
+              : {}),
           },
         },
       );
@@ -529,6 +546,7 @@ export class WordpressService implements OnModuleInit {
       wpPublishedAt:
         body.wpPublishedAt ?? (body.wpStatus === 'publish' ? now : null),
       lastSyncedAt: now,
+      rankMathScore: body.rankMathScore ?? null,
     };
     await this.publishes.insertOne(doc);
     return toPublishDto(doc);
@@ -548,6 +566,13 @@ export class WordpressService implements OnModuleInit {
       if (item.wpPublishedAt !== undefined)
         setFields.wpPublishedAt = item.wpPublishedAt;
       if (item.articleTitle) setFields.articleTitle = item.articleTitle;
+      if (item.slug !== undefined) setFields.slug = item.slug;
+      if (item.focusKeyword !== undefined) {
+        setFields.focusKeyword = item.focusKeyword;
+        setFields.focusKeywordNorm = normalizeKeywordKey(item.focusKeyword);
+      }
+      if (item.rankMathScore !== undefined)
+        setFields.rankMathScore = item.rankMathScore;
 
       const res = await this.publishes.updateOne(
         { _id: item.id },

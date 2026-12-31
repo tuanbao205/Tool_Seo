@@ -6,7 +6,7 @@ import {
 import type { CompetitorRepo, CompetitorRunRow } from './competitor.repo';
 import { CompetitorService } from './competitor.service';
 import type { HandoffClient } from './handoff.client';
-import type { SerpDiscoveryService } from './serp-discovery.service';
+import type { SerpDiscoveryService } from './services/serp-discovery.service';
 
 const NOW = '2026-12-07T00:00:00.000Z';
 

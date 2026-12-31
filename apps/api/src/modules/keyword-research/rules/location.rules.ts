@@ -1,6 +1,6 @@
 // Rules for the AI location grouping step (spec §"Phần 1: Tab địa điểm").
 import type { Finding, Rule } from '../../../core/rules/engine/types';
-import { normKey } from '../keyword';
+import { normKey } from '../utils/keyword';
 import { reasonProblem } from './filter.rules';
 
 export type LocationVerdict = {

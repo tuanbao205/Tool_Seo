@@ -4,7 +4,7 @@ import { classifyRules } from './classify.rules';
 import { referenceOutlineRules } from './outline.rules';
 import { competitorPreflightRules } from './preflight.rules';
 import { reviewRules } from './review.rules';
-import { resolveRunTopicKeyword } from '../run-topic';
+import { resolveRunTopicKeyword } from '../utils/run-topic';
 
 const cfg = loadRuleConfig();
 

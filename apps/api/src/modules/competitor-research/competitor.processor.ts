@@ -15,21 +15,21 @@ import {
   withRunModels,
   type RunModels,
 } from '../../core/llm/run-models';
-import { CandidateService } from './candidate.service';
-import { ComparisonService } from './comparison.service';
+import { CandidateService } from './services/candidate.service';
+import { ComparisonService } from './services/comparison.service';
 import { CompetitorRepo } from './competitor.repo';
-import { DomainKeywordsService } from './domain-keywords.service';
-import { MultiAiReviewService } from './multi-ai-review.service';
-import { isCrawledPageTopicMismatch } from './page-classifier';
-import { PageClassifierService } from './page-classifier.service';
-import { PageFetcherService } from './page-fetcher.service';
-import { ReadingService } from './reading.service';
-import { ReferenceOutlineService } from './reference-outline.service';
-import { SerpDiscoveryService } from './serp-discovery.service';
+import { DomainKeywordsService } from './services/domain-keywords.service';
+import { MultiAiReviewService } from './services/multi-ai-review.service';
+import { isCrawledPageTopicMismatch } from './utils/page-classifier';
+import { PageClassifierService } from './services/page-classifier.service';
+import { PageFetcherService } from './services/page-fetcher.service';
+import { ReadingService } from './services/reading.service';
+import { ReferenceOutlineService } from './services/reference-outline.service';
+import { SerpDiscoveryService } from './services/serp-discovery.service';
 import {
   MAX_CRAWL_SUBPAGES_PER_DOMAIN,
   SitemapExplorerService,
-} from './sitemap-explorer.service';
+} from './services/sitemap-explorer.service';
 
 export type CompetitorJob = { aiModels?: RunModels } & (
   | { runId: number; step: 'serp' }

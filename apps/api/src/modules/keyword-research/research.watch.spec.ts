@@ -3,7 +3,7 @@ import type { ResearchJob } from './research.processor';
 import { aiValue, NOT_JUDGED } from './research.repo';
 import { ResearchService } from './research.service';
 import { watchResearch } from './research.watch';
-import { memoryRepo } from './testing';
+import { memoryRepo } from './utils/testing';
 
 const LONG_AGO = '2026-12-14T04:11:39.786Z';
 

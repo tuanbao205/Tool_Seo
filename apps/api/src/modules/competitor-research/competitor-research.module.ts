@@ -14,8 +14,8 @@ import { WriterModule } from '../../core/writer/writer.module';
 import { CatalogModule } from '../../core/catalog/catalog.module';
 import { COMPETITOR_QUEUE } from '../../core/jobs/queues';
 import { SearchModule } from '../../core/search/search.module';
-import { CandidateService } from './candidate.service';
-import { ComparisonService } from './comparison.service';
+import { CandidateService } from './services/candidate.service';
+import { ComparisonService } from './services/comparison.service';
 import { CompetitorController } from './competitor.controller';
 import {
   CompetitorProcessor,
@@ -25,17 +25,17 @@ import { CompetitorRepo } from './competitor.repo';
 import { COMPETITOR_INDEXES } from './db/collections';
 import { CompetitorService } from './competitor.service';
 import { watchCompetitors } from './competitor.watch';
-import { DomainKeywordsService } from './domain-keywords.service';
+import { DomainKeywordsService } from './services/domain-keywords.service';
 import { HandoffClient } from './handoff.client';
-import { InsightService } from './insight.service';
-import { MultiAiReviewService } from './multi-ai-review.service';
-import { PageClassifierService } from './page-classifier.service';
-import { PageFetcherService } from './page-fetcher.service';
-import { ReadingService } from './reading.service';
-import { ReferenceOutlineService } from './reference-outline.service';
-import { SemanticKeywordsService } from './semantic-keywords.service';
-import { SerpDiscoveryService } from './serp-discovery.service';
-import { SitemapExplorerService } from './sitemap-explorer.service';
+import { InsightService } from './services/insight.service';
+import { MultiAiReviewService } from './services/multi-ai-review.service';
+import { PageClassifierService } from './services/page-classifier.service';
+import { PageFetcherService } from './services/page-fetcher.service';
+import { ReadingService } from './services/reading.service';
+import { ReferenceOutlineService } from './services/reference-outline.service';
+import { SemanticKeywordsService } from './services/semantic-keywords.service';
+import { SerpDiscoveryService } from './services/serp-discovery.service';
+import { SitemapExplorerService } from './services/sitemap-explorer.service';
 
 @Module({
   imports: [

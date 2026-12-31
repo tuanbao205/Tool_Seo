@@ -1,4 +1,4 @@
-import { memoryRepo } from './testing';
+import { memoryRepo } from './utils/testing';
 
 jest.mock('@nestjs/bullmq', () => ({
   InjectQueue: () => () => undefined,

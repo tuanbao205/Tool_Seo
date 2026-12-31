@@ -7,7 +7,7 @@ import type { Finding, Level, Rule } from '../../../core/rules/engine/types';
 import { outlineRules as coreOutlineRules } from '../../../core/rules/outline/outline.rules';
 import type { Outline } from '../../../core/rules/outline/outline.type';
 import { deaccent } from '../../../core/rules/text/deaccent';
-import { extractDomainBrandSlugs } from '../candidate-extractor';
+import { extractDomainBrandSlugs } from '../utils/candidate-extractor';
 
 export type ReferenceOutlineRuleInput = {
   seedKeyword: string;

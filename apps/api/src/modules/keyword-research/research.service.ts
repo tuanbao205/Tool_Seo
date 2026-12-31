@@ -14,8 +14,8 @@ import {
   type KeywordEdits,
 } from '@seo/shared';
 import { mapLimit } from '../../core/search/pool';
-import { normKey } from './keyword';
-import { parsePlannerCsv } from './planner-csv';
+import { normKey } from './utils/keyword';
+import { parsePlannerCsv } from './utils/planner-csv';
 import { aiValue, BUSY_RUN, NOT_JUDGED, ResearchRepo } from './research.repo';
 
 export type Step = 'filter' | 'cluster';

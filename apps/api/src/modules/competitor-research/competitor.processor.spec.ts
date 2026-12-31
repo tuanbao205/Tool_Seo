@@ -1,18 +1,18 @@
 import { MAX_COMPETITOR_URLS_PER_RUN } from '@seo/shared';
 import type { Queue } from 'bullmq';
 import { testMongo } from '../../core/db/testing';
-import { CandidateService } from './candidate.service';
-import { ComparisonService } from './comparison.service';
+import { CandidateService } from './services/candidate.service';
+import { ComparisonService } from './services/comparison.service';
 import {
   CompetitorProcessor,
   type CompetitorJob,
 } from './competitor.processor';
 import { CompetitorRepo } from './competitor.repo';
-import { MultiAiReviewService } from './multi-ai-review.service';
-import { PageClassifierService } from './page-classifier.service';
-import { PageFetcherService } from './page-fetcher.service';
-import { ReferenceOutlineService } from './reference-outline.service';
-import { SerpDiscoveryService } from './serp-discovery.service';
+import { MultiAiReviewService } from './services/multi-ai-review.service';
+import { PageClassifierService } from './services/page-classifier.service';
+import { PageFetcherService } from './services/page-fetcher.service';
+import { ReferenceOutlineService } from './services/reference-outline.service';
+import { SerpDiscoveryService } from './services/serp-discovery.service';
 
 jest.mock('@nestjs/bullmq', () => ({
   InjectQueue: () => () => undefined,

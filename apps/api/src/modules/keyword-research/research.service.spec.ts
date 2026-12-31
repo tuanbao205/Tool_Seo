@@ -3,7 +3,7 @@ import type { RunStatus } from '@seo/shared';
 import { effective } from '@seo/shared';
 import { aiValue } from './research.repo';
 import { ResearchService } from './research.service';
-import { memoryRepo } from './testing';
+import { memoryRepo } from './utils/testing';
 
 async function world() {
   const { repo } = await memoryRepo();

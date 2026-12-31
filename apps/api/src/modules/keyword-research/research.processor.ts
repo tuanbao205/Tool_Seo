@@ -5,10 +5,10 @@ import { RESEARCH_QUEUE } from '../../core/jobs/queues';
 import { RESTARTED, runRestartSafe } from '../../core/jobs/restart-safe';
 import { withRunModels, type RunModels } from '../../core/llm/run-models';
 import { WriterKnowledge } from '../../core/writer/writer-knowledge';
-import { CollectService } from './collect.service';
-import { FilterService } from './filter.service';
-import { GroupService } from './group.service';
-import { LocationService } from './location.service';
+import { CollectService } from './services/collect.service';
+import { FilterService } from './services/filter.service';
+import { GroupService } from './services/group.service';
+import { LocationService } from './services/location.service';
 import { ResearchRepo } from './research.repo';
 
 export type ResearchJob = {

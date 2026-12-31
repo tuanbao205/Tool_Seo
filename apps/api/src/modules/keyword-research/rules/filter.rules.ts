@@ -2,7 +2,7 @@
 import { DropReasonSchema } from '@seo/shared';
 import type { Finding, Rule } from '../../../core/rules/engine/types';
 import { sentences } from '../../../core/rules/text/normalize';
-import { normKey } from '../keyword';
+import { normKey } from '../utils/keyword';
 
 export type Verdict = {
   id: number;

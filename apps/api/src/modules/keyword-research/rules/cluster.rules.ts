@@ -3,7 +3,7 @@ import { IntentSchema } from '@seo/shared';
 import { normalizeUrl } from '../../../core/search/url';
 import type { Finding, Rule } from '../../../core/rules/engine/types';
 import { words } from '../../../core/rules/text/normalize';
-import { normKey } from '../keyword';
+import { normKey } from '../utils/keyword';
 import { reasonProblem } from './filter.rules';
 
 export type PairInput = {

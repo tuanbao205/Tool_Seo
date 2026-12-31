@@ -41,17 +41,17 @@ import {
 import { CurrentUser } from '../../core/auth/current-user.decorator';
 import { parse } from '../../core/common/parse';
 import { COMPETITOR_QUEUE, DEFAULT_JOB_OPTIONS } from '../../core/jobs/queues';
-import { CandidateService } from './candidate.service';
-import { ComparisonService } from './comparison.service';
+import { CandidateService } from './services/candidate.service';
+import { ComparisonService } from './services/comparison.service';
 import type { CompetitorJob } from './competitor.processor';
 import { CompetitorRepo } from './competitor.repo';
 import { CompetitorService } from './competitor.service';
-import { DomainKeywordsService } from './domain-keywords.service';
+import { DomainKeywordsService } from './services/domain-keywords.service';
 import { runModelsForJob } from '../../core/llm/run-models';
-import { InsightService } from './insight.service';
-import { MultiAiReviewService } from './multi-ai-review.service';
-import { ReferenceOutlineService } from './reference-outline.service';
-import { SemanticKeywordsService } from './semantic-keywords.service';
+import { InsightService } from './services/insight.service';
+import { MultiAiReviewService } from './services/multi-ai-review.service';
+import { ReferenceOutlineService } from './services/reference-outline.service';
+import { SemanticKeywordsService } from './services/semantic-keywords.service';
 
 @Controller('competitors')
 export class CompetitorController {

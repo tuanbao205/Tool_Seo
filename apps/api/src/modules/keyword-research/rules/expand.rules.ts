@@ -1,6 +1,6 @@
 // Rules for AI keyword variants (spec rules §8, bước 2).
 import { KeywordSourceSchema, type KeywordSource } from '@seo/shared';
-import { normKey } from '../keyword';
+import { normKey } from '../utils/keyword';
 import { words } from '../../../core/rules/text/normalize';
 import type { Finding, Rule } from '../../../core/rules/engine/types';
 

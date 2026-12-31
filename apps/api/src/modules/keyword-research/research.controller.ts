@@ -27,7 +27,7 @@ import { parse } from '../../core/common/parse';
 import { DEFAULT_JOB_OPTIONS, RESEARCH_QUEUE } from '../../core/jobs/queues';
 import { runModelsForJob } from '../../core/llm/run-models';
 import type { ResearchJob } from './research.processor';
-import { MapService } from './map.service';
+import { MapService } from './services/map.service';
 import { ResearchRepo } from './research.repo';
 import { ResearchService } from './research.service';
 

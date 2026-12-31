@@ -7,8 +7,8 @@ import {
   extractDomainBrandSlugs,
   isThirdPartyBrandPhrase,
   normalizeCandidateKey,
-} from '../candidate-extractor';
-import { detectUnrequestedLocation } from '../vn-location';
+} from '../utils/candidate-extractor';
+import { detectUnrequestedLocation } from '../utils/vn-location';
 import { reasonProblem } from './classify.rules';
 
 export type ReviewRuleItem = {

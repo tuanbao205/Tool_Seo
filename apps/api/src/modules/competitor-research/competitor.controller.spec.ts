@@ -8,16 +8,16 @@ import { CompetitorService } from './competitor.service';
 import { CompetitorRepo } from './competitor.repo';
 import { testMongo } from '../../core/db/testing';
 import { HandoffClient } from './handoff.client';
-import { SerpDiscoveryService } from './serp-discovery.service';
+import { SerpDiscoveryService } from './services/serp-discovery.service';
 import type { Queue } from 'bullmq';
-import { ComparisonService } from './comparison.service';
-import { InsightService } from './insight.service';
+import { ComparisonService } from './services/comparison.service';
+import { InsightService } from './services/insight.service';
 import type { CompetitorJob } from './competitor.processor';
-import { DomainKeywordsService } from './domain-keywords.service';
-import { CandidateService } from './candidate.service';
-import { MultiAiReviewService } from './multi-ai-review.service';
-import { ReferenceOutlineService } from './reference-outline.service';
-import { SemanticKeywordsService } from './semantic-keywords.service';
+import { DomainKeywordsService } from './services/domain-keywords.service';
+import { CandidateService } from './services/candidate.service';
+import { MultiAiReviewService } from './services/multi-ai-review.service';
+import { ReferenceOutlineService } from './services/reference-outline.service';
+import { SemanticKeywordsService } from './services/semantic-keywords.service';
 
 jest.mock('@nestjs/bullmq', () => ({
   InjectQueue: () => () => undefined,

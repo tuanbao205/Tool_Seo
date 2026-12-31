@@ -39,13 +39,13 @@ import {
   type SerpDiscovery,
 } from '@seo/shared';
 import { CompetitorRepo, type CompetitorRunRow } from './competitor.repo';
-import { sharedTopics } from './shared-topics';
+import { sharedTopics } from './utils/shared-topics';
 import { HandoffClient } from './handoff.client';
-import { SerpDiscoveryService } from './serp-discovery.service';
+import { SerpDiscoveryService } from './services/serp-discovery.service';
 import { normalizeUrl } from '../../core/search/url';
-import { normalizeCompetitorDomain } from './domain-keywords.service';
-import { normalizeLsiKey } from './lsi-extractor';
-import { resolveRunTopicKeyword } from './run-topic';
+import { normalizeCompetitorDomain } from './services/domain-keywords.service';
+import { normalizeLsiKey } from './utils/lsi-extractor';
+import { resolveRunTopicKeyword } from './utils/run-topic';
 
 function applyEdit<T>(
   field: Editable<T>,

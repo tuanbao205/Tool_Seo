@@ -16,8 +16,8 @@ import {
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { Modal } from "../../_components/modal";
-import { callBe, errorMessage } from "@/lib/be-client";
-import { jsonBody, useList } from "@/lib/use-load";
+import { callBe, errorMessage } from "@/lib/api/be-client";
+import { jsonBody, useList } from "@/lib/hooks/use-load";
 
 const GroupsSchema = ProductGroupSchema.array();
 

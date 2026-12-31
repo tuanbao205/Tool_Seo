@@ -16,11 +16,11 @@ import {
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { z } from "zod";
-import { callBe, errorMessage } from "@/lib/be-client";
-import { jsonBody, useList, useLoad } from "@/lib/use-load";
-import { findMismatchedInternalLinks, useWpSiteCreds, WP_ROLE_LABEL, WP_STATUS_META } from "@/lib/wp-sites";
+import { callBe, errorMessage } from "@/lib/api/be-client";
+import { jsonBody, useList, useLoad } from "@/lib/hooks/use-load";
+import { findMismatchedInternalLinks, useWpSiteCreds, WP_ROLE_LABEL, WP_STATUS_META } from "@/lib/domain/wp-sites";
 import { button, Card, primary, Problem, Spinner } from "../../../_components/ui";
-import { checkWpPublishLogin, publishArticleToWordPress } from "../../[id]/_utils/wp-publish";
+import { checkWpPublishLogin, publishArticleToWordPress } from "../../[id]/_utils/publish/wp-publish";
 
 const SiteListSchema = z.array(WpSiteSchema);
 

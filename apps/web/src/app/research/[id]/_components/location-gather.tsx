@@ -2,8 +2,8 @@
 
 import { JobStatusSchema, RunStartedSchema } from "@seo/shared";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { callBe, errorMessage } from "@/lib/be-client";
-import { jsonBody, useLoad } from "@/lib/use-load";
+import { callBe, errorMessage } from "@/lib/api/be-client";
+import { jsonBody, useLoad } from "@/lib/hooks/use-load";
 import { button, primary, TaskLoading } from "../../../_components/ui";
 
 type Props = { runId: number; gathered: boolean; busy: boolean; onFinished: () => void };

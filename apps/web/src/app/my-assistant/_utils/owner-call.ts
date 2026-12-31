@@ -1,5 +1,5 @@
-import { callBe } from "@/lib/be-client";
-import { ownerHeaders, savedPassword } from "@/lib/my-claude";
+import { callBe } from "@/lib/api/be-client";
+import { ownerHeaders, savedPassword } from "@/lib/domain/my-claude";
 
 export { ownerHeaders, savedPassword };
 

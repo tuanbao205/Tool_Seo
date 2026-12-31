@@ -1,7 +1,7 @@
 import { WritingBatchToneSchema, TopicSnapshotSchema, WritingBatchPreviewSchema, type WritingBatchPreview, type WritingBatchSelectionSchema } from "@seo/shared";
 import { z } from "zod";
-import { callBe } from "@/lib/be-client";
-import { anything, jsonBody } from "@/lib/use-load";
+import { callBe } from "@/lib/api/be-client";
+import { anything, jsonBody } from "@/lib/hooks/use-load";
 
 const CreatedBatch = z.object({ batchId: z.string().min(1), mode: z.enum(["mock", "live"]) });
 type BatchSelectionInput = z.input<typeof WritingBatchSelectionSchema>;

@@ -11,9 +11,9 @@ import {
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { z } from "zod";
-import { callBe, errorMessage } from "@/lib/be-client";
-import { useList } from "@/lib/use-load";
-import { WP_ROLE_LABEL } from "@/lib/wp-sites";
+import { callBe, errorMessage } from "@/lib/api/be-client";
+import { useList } from "@/lib/hooks/use-load";
+import { WP_ROLE_LABEL } from "@/lib/domain/wp-sites";
 import { SlidingTabs } from "../../_components/sliding-tabs";
 import { button, field, primary, Problem } from "../../_components/ui";
 import { INTENT } from "../../research/_components/labels";

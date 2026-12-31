@@ -14,8 +14,8 @@ import {
   type ProductGroupDto,
 } from "@seo/shared";
 import { useEffect, useRef, useState } from "react";
-import { callBe, errorMessage } from "@/lib/be-client";
-import { jsonBody, useList, useLoad } from "@/lib/use-load";
+import { callBe, errorMessage } from "@/lib/api/be-client";
+import { jsonBody, useList, useLoad } from "@/lib/hooks/use-load";
 import { StatusBadge } from "../../_components/status";
 import { button, Card, field, Pagination, Problem, primary, Spinner } from "../../_components/ui";
 import { statusInfo } from "../../_utils/status.util";

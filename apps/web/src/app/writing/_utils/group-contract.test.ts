@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { BeHttpError } from "@/lib/be-client";
+import { BeHttpError } from "@/lib/api/be-client";
 import { approveWritingArticle, getWritingGroup, groupedArticleUrl, selectWritingVariant } from "./group-contract";
 
 afterEach(() => vi.unstubAllGlobals());

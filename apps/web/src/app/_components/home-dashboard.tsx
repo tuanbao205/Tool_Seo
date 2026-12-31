@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { CompetitorRunsResponseSchema, RunSchema } from "@seo/shared";
 import { z } from "zod";
-import { useList } from "@/lib/use-load";
+import { useList } from "@/lib/hooks/use-load";
 import { EmptyState, button, Card, Problem } from "./ui";
 import { StatusBadge } from "./status";
 import { statusInfo } from "../_utils/status.util";

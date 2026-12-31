@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { sanitizeNextPath } from "@/lib/auth-cookies";
+import { sanitizeNextPath } from "@/lib/auth/auth-cookies";
 import { field, primary } from "../_components/ui";
 
 export function LoginForm() {

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { useLoad } from "@/lib/use-load";
+import { useLoad } from "@/lib/hooks/use-load";
 import { Card, Pagination, primary, Problem, Spinner } from "../../_components/ui";
 import { batchStatuses, WritingBatchListSchema, writingBatchListPath } from "../_utils/batch-api";
 

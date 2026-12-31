@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRef, useState } from "react";
-import { errorMessage } from "@/lib/be-client";
+import { errorMessage } from "@/lib/api/be-client";
 import { button, field, Problem } from "../../_components/ui";
 
 const STATUSES = {

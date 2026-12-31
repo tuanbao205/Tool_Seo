@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { ClaudeStatusSchema, type ClaudeStatus } from "@seo/shared";
-import { errorMessage } from "@/lib/be-client";
+import { errorMessage } from "@/lib/api/be-client";
 import { Spinner } from "../../_components/ui";
 import type { OwnerCall } from "../_utils/owner-call";
 import { CopyButton } from "./copy-button";

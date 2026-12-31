@@ -6,8 +6,8 @@ import { BatchStatus, type BatchDetail } from "./batch-status";
 import { BatchTopics } from "./batch-topics";
 
 const { useLoad } = vi.hoisted(() => ({ useLoad: vi.fn() }));
-vi.mock("@/lib/use-load", async (importOriginal) => ({
-  ...await importOriginal<typeof import("@/lib/use-load")>(),
+vi.mock("@/lib/hooks/use-load", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@/lib/hooks/use-load")>(),
   useLoad,
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));

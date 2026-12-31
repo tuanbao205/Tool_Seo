@@ -1,8 +1,8 @@
 "use client"; // the saving part shared by the two forms
 
 import { useState } from "react";
-import { callBe, errorMessage } from "@/lib/be-client";
-import { anything, jsonBody } from "@/lib/use-load";
+import { callBe, errorMessage } from "@/lib/api/be-client";
+import { anything, jsonBody } from "@/lib/hooks/use-load";
 import { button, primary, Problem } from "../../_components/ui";
 
 export function useSaveTemplate(kind: "frames" | "sheets" | "prompts", onDone: () => void) {

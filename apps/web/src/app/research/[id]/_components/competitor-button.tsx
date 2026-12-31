@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { errorMessage } from "@/lib/be-client";
-import { competitorLink } from "@/lib/competitor-handoff";
+import { errorMessage } from "@/lib/api/be-client";
+import { competitorLink } from "@/lib/domain/competitor-handoff";
 import { button, primary } from "../../../_components/ui";
 
 export function CompetitorButton({ start, existing }: { start: () => Promise<{ runId: number; jobId: string }>; existing?: number }) {

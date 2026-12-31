@@ -8,8 +8,8 @@ import {
 } from "@seo/shared";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
-import { callBe, errorMessage } from "@/lib/be-client";
-import { useList } from "@/lib/use-load";
+import { callBe, errorMessage } from "@/lib/api/be-client";
+import { useList } from "@/lib/hooks/use-load";
 import { field, Problem } from "../../_components/ui";
 import { clusterRows } from "../../research/[id]/_utils/clusters";
 import { createWritingBatch, previewWritingBatch } from "../_utils/batch-api";

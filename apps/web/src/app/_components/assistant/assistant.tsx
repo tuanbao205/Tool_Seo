@@ -2,8 +2,8 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
-import { useSmoothText } from "@/lib/use-smooth-text";
-import { useStream } from "@/lib/use-stream";
+import { useSmoothText } from "@/lib/hooks/use-smooth-text";
+import { useStream } from "@/lib/hooks/use-stream";
 import { CopyButton } from "../../my-assistant/_components/copy-button";
 import { Icon } from "../../my-assistant/_components/icon";
 import { MarkdownView } from "../../my-assistant/_components/markdown-view";

@@ -9,8 +9,8 @@ import {
 } from "@seo/shared";
 import { useCallback, useEffect, useState } from "react";
 import { z } from "zod";
-import { callBe, errorMessage } from "@/lib/be-client";
-import { syncLocalCredsToServer, useWpSiteCreds } from "@/lib/wp-sites";
+import { callBe, errorMessage } from "@/lib/api/be-client";
+import { syncLocalCredsToServer, useWpSiteCreds } from "@/lib/domain/wp-sites";
 import { SlidingTabs } from "../../_components/sliding-tabs";
 import { button, primary, Problem, Shell } from "../../_components/ui";
 import { SitesTab } from "./sites-tab";

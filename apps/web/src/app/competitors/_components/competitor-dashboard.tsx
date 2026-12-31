@@ -35,7 +35,7 @@ import {
 } from "@seo/shared";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { callBe, errorMessage } from "@/lib/be-client";
+import { callBe, errorMessage } from "@/lib/api/be-client";
 import { FromResearch } from "./from-research";
 import { AiOverviewPanel } from "./ai-overview-panel";
 import { CompetitorDomainsTree } from "./competitor-domains-tree";
@@ -45,7 +45,7 @@ import { SendToWritingModal } from "./send-to-writing-modal";
 import { ReviewModelPicker } from "../../_components/review-model-picker";
 import { ModelPicker } from "../../writing/_components/model-picker";
 import { TaskLoading } from "../../_components/ui";
-import { anything, jsonBody, useLoad } from "@/lib/use-load";
+import { anything, jsonBody, useLoad } from "@/lib/hooks/use-load";
 import {
   CONSENSUS_LABELS,
   CONTENT_TYPE_LABELS,

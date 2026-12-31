@@ -2,7 +2,7 @@
 
 import { WritingBatchCapabilitiesSchema } from "@seo/shared";
 import Link from "next/link";
-import { useLoad } from "@/lib/use-load";
+import { useLoad } from "@/lib/hooks/use-load";
 import { button } from "../../_components/ui";
 import { BatchCreate } from "./batch-create";
 

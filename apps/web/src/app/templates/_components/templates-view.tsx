@@ -2,9 +2,9 @@
 
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { callBe, errorMessage } from "@/lib/be-client";
-import { TemplatesSchema, type Frame, type PromptTemplate, type Sheet } from "@/lib/templates";
-import { anything, useList } from "@/lib/use-load";
+import { callBe, errorMessage } from "@/lib/api/be-client";
+import { TemplatesSchema, type Frame, type PromptTemplate, type Sheet } from "@/lib/domain/templates";
+import { anything, useList } from "@/lib/hooks/use-load";
 import { SlidingTabs } from "../../_components/sliding-tabs";
 import { button, Card, EmptyState, primary, Problem, Spinner } from "../../_components/ui";
 import { FrameForm } from "./frame-form";

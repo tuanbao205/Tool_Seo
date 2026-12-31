@@ -5,7 +5,7 @@ import Script from "next/script";
 import { z } from "zod";
 import { Card, Pagination, Problem, Shell, TaskLoading, button, field, primary } from "../_components/ui";
 import { ModelPicker } from "../writing/_components/model-picker";
-import { callBe, errorMessage } from "../../lib/be-client";
+import { callBe, errorMessage } from "../../lib/api/be-client";
 
 const ImageRecordSchema = z.object({
   id: z.string(),

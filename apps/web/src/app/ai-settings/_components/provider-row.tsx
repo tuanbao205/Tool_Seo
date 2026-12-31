@@ -9,7 +9,7 @@ import {
   type AiProviderDto,
   type AiSettingsDto,
 } from "@seo/shared";
-import { errorMessage } from "@/lib/be-client";
+import { errorMessage } from "@/lib/api/be-client";
 import { Spinner, button, field, primary } from "../../_components/ui";
 import type { AdminCall } from "./ai-settings";
 

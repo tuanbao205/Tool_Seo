@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { FLOW_WORK, onPasswordNeeded, savedPassword, type ClaudeFlow, type GateAnswer } from "@/lib/my-claude";
+import { FLOW_WORK, onPasswordNeeded, savedPassword, type ClaudeFlow, type GateAnswer } from "@/lib/domain/my-claude";
 import { PasswordForm } from "../my-assistant/_components/lock-screen";
 import { button } from "./ui";
 

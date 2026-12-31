@@ -1,4 +1,4 @@
-import type { ProductNote } from "@/lib/confirm-product";
+import type { ProductNote } from "@/lib/domain/confirm-product";
 import { button, primary } from "./ui";
 
 export const SELLS: Record<ProductNote["sells"], string> = { yes: "Có bán", no: "Không bán", unknown: "Chưa rõ" };

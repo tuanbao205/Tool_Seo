@@ -2,9 +2,9 @@
 
 import { effective, RunDetailSchema, RunSchema } from "@seo/shared";
 import { useState } from "react";
-import { errorMessage } from "@/lib/be-client";
-import { startFromCluster } from "@/lib/competitor-handoff";
-import { useList, useLoad } from "@/lib/use-load";
+import { errorMessage } from "@/lib/api/be-client";
+import { startFromCluster } from "@/lib/domain/competitor-handoff";
+import { useList, useLoad } from "@/lib/hooks/use-load";
 
 const RunList = RunSchema.array();
 const field = "rounded-lg border border-line bg-surface px-3 py-2 text-sm";

@@ -1,4 +1,4 @@
-import { Editor } from "../../../../../[id]/_components/editor";
+import { Editor } from "../../../../../[id]/_components/shared/editor";
 import { CampaignArticleBar } from "../../../../_components/campaign-article-bar";
 
 export default async function CampaignArticlePage({

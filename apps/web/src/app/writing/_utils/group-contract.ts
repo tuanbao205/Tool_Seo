@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { WritingStyleSchema } from "@seo/shared";
-import { callBe } from "@/lib/be-client";
-import { jsonBody } from "@/lib/use-load";
+import { callBe } from "@/lib/api/be-client";
+import { jsonBody } from "@/lib/hooks/use-load";
 import { ArticleDetailSchema } from "./article-contract";
 
 const id = z.string().min(1);

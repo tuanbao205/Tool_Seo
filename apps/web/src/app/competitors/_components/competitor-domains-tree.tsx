@@ -9,8 +9,8 @@ import {
   type KeywordCandidateDto,
 } from "@seo/shared";
 import { useMemo, useState } from "react";
-import { callBe, errorMessage } from "@/lib/be-client";
-import { jsonBody } from "@/lib/use-load";
+import { callBe, errorMessage } from "@/lib/api/be-client";
+import { jsonBody } from "@/lib/hooks/use-load";
 
 const BUCKET_LABELS: Record<CompetitorSitemapBucket, string> = {
   blog: "Blog / Bài viết",

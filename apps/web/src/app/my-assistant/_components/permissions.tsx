@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { z } from "zod";
 import { ClaudeActionGroupSchema, type ClaudeAction, type ClaudeActionGroup, type ClaudeRisk } from "@seo/shared";
-import { errorMessage } from "@/lib/be-client";
+import { errorMessage } from "@/lib/api/be-client";
 import { Spinner } from "../../_components/ui";
 import type { OwnerCall } from "../_utils/owner-call";
 import { currentLevel, levelsOf, sectionsOf } from "../_utils/permission-levels";

@@ -1,6 +1,6 @@
 // What a basket of picked words becomes: one article with a focus word and secondary words.
 import { effective, IntentSchema, MAX_INTENTS, type Intent, type KeywordDto, type RunDetailDto } from "@seo/shared";
-import { keywordRunId } from "@/lib/competitor-handoff";
+import { keywordRunId } from "@/lib/domain/competitor-handoff";
 
 export const MAX_SECONDARY = 30;
 

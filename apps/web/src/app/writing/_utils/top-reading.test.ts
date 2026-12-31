@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { BeHttpError, callBe } from "@/lib/be-client";
+import { BeHttpError, callBe } from "@/lib/api/be-client";
 import { findPastReading, planFromReading, readTopPages } from "./top-reading";
 
-vi.mock("@/lib/be-client", async (original) => ({ ...(await original<typeof import("@/lib/be-client")>()), callBe: vi.fn() }));
+vi.mock("@/lib/api/be-client", async (original) => ({ ...(await original<typeof import("@/lib/api/be-client")>()), callBe: vi.fn() }));
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());

@@ -3,10 +3,10 @@
 import { ArticleManyResultSchema, isWholeCatalog, ProductGroupSchema, WritingStyleSchema, type ArticleManyResult, type WritingStyle } from "@seo/shared";
 import Link from "next/link";
 import { useRef, useState, type FormEvent } from "react";
-import { callBe, errorMessage } from "@/lib/be-client";
-import { confirmProduct } from "@/lib/confirm-product";
-import { openMyClaude } from "@/lib/my-claude";
-import { jsonBody, useList } from "@/lib/use-load";
+import { callBe, errorMessage } from "@/lib/api/be-client";
+import { confirmProduct } from "@/lib/domain/confirm-product";
+import { openMyClaude } from "@/lib/domain/my-claude";
+import { jsonBody, useList } from "@/lib/hooks/use-load";
 import { button, Card, field, primary, Problem } from "../../_components/ui";
 import { MAX_TOPICS, readTopics, topicForm } from "../_utils/many-topics";
 import { ModelPicker } from "./model-picker";

@@ -3,7 +3,7 @@
 import { AiModelOptionsSchema, type AiModelRef } from "@seo/shared";
 import { useAiModels } from "../_utils/use-ai-models";
 import { useMyClaude } from "../writing/_components/model-picker";
-import { useLoad } from "@/lib/use-load";
+import { useLoad } from "@/lib/hooks/use-load";
 
 const MAX = 8;
 

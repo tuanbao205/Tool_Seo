@@ -7,8 +7,8 @@ import {
   type SemanticKeywordPack,
 } from "@seo/shared";
 import { useEffect, useMemo, useState } from "react";
-import { callBe, errorMessage } from "@/lib/be-client";
-import { jsonBody } from "@/lib/use-load";
+import { callBe, errorMessage } from "@/lib/api/be-client";
+import { jsonBody } from "@/lib/hooks/use-load";
 import { TaskLoading } from "../../_components/ui";
 
 const CATEGORY_META: Record<

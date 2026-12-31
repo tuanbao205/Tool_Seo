@@ -18,11 +18,11 @@ import {
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { callBe, errorMessage } from "@/lib/be-client";
-import { confirmProduct } from "@/lib/confirm-product";
-import { lockedMessage, myClaude, openMyClaude } from "@/lib/my-claude";
-import { jsonBody, useList } from "@/lib/use-load";
-import { WP_ROLE_LABEL } from "@/lib/wp-sites";
+import { callBe, errorMessage } from "@/lib/api/be-client";
+import { confirmProduct } from "@/lib/domain/confirm-product";
+import { lockedMessage, myClaude, openMyClaude } from "@/lib/domain/my-claude";
+import { jsonBody, useList } from "@/lib/hooks/use-load";
+import { WP_ROLE_LABEL } from "@/lib/domain/wp-sites";
 import { button, Card, field, Problem, primary, Spinner } from "../../_components/ui";
 import { INTENT } from "../../research/_components/labels";
 import { parseWritingQuery, MAX_SECONDARY } from "../../research/[id]/_utils/pick-plan";

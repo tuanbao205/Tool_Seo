@@ -3,8 +3,8 @@
 import type { RunDetailDto } from "@seo/shared";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { errorMessage } from "@/lib/be-client";
-import { competitorLink, startFromCluster } from "@/lib/competitor-handoff";
+import { errorMessage } from "@/lib/api/be-client";
+import { competitorLink, startFromCluster } from "@/lib/domain/competitor-handoff";
 import {
   IntentBreakdownBar,
   ScoreGauge,

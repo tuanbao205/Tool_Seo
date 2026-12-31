@@ -2,8 +2,8 @@
 
 import { CreateJobResponseSchema, JobStatusSchema, type CompetitorReading, type ReadingSource, type ReadingTopic } from "@seo/shared";
 import { useEffect, useState } from "react";
-import { callBe, errorMessage } from "@/lib/be-client";
-import { jsonBody } from "@/lib/use-load";
+import { callBe, errorMessage } from "@/lib/api/be-client";
+import { jsonBody } from "@/lib/hooks/use-load";
 import { Problem, TaskLoading } from "../../_components/ui";
 
 /** `linked` shows where each point comes from, so a person can check it. */

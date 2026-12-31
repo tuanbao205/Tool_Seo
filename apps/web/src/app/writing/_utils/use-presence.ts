@@ -2,10 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { z } from "zod";
-import { callBe } from "@/lib/be-client";
-import { jsonBody } from "@/lib/use-load";
-import { isFollowing } from "@/lib/use-stream";
-import { visitorId, visitorName } from "@/lib/visitor";
+import { callBe } from "@/lib/api/be-client";
+import { jsonBody } from "@/lib/hooks/use-load";
+import { isFollowing } from "@/lib/hooks/use-stream";
+import { visitorId, visitorName } from "@/lib/auth/visitor";
 
 const PresenceSchema = z.object({
   people: z.array(z.object({ name: z.string(), articleId: z.number(), writing: z.boolean() })),

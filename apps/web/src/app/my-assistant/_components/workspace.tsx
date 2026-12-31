@@ -16,9 +16,9 @@ import {
   type ClaudeSourceTopic,
   type ClaudeThreadSummary,
 } from "@seo/shared";
-import { errorMessage } from "@/lib/be-client";
-import { confirmProduct } from "@/lib/confirm-product";
-import { anything } from "@/lib/use-load";
+import { errorMessage } from "@/lib/api/be-client";
+import { confirmProduct } from "@/lib/domain/confirm-product";
+import { anything } from "@/lib/hooks/use-load";
 import type { OwnerCall } from "../_utils/owner-call";
 import { useConversation } from "../_utils/use-conversation";
 import { agreeText, allowText, DECLINE_TEXT } from "./ask-card";

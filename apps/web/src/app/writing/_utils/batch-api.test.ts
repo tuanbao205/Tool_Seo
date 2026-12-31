@@ -1,6 +1,6 @@
 import { WritingBatchCreateSchema } from "@seo/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { forwardToBe } from "@/lib/be-proxy";
+import { forwardToBe } from "@/lib/api/be-proxy";
 import { cancelWritingBatch, createWritingBatch, loadBatchOutline, previewWritingBatch, retryWritingBatchArticle } from "./batch-api";
 
 const selection = { topics: [{ keyword: "hộp carton", notes: "" }], voices: ["tu_van", "chuyen_gia"] } as const;

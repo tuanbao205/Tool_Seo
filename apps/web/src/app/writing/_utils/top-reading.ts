@@ -2,8 +2,8 @@ import {
   type CompetitorReading, suggestSpelling, CandidateListSchema, CompetitorReadingSchema, CompetitorRunSchema, CompetitorRunsResponseSchema, CreateJobResponseSchema, effective, JobStatusSchema,
 } from "@seo/shared";
 import { z } from "zod";
-import { BeHttpError, callBe } from "@/lib/be-client";
-import { jsonBody } from "@/lib/use-load";
+import { BeHttpError, callBe } from "@/lib/api/be-client";
+import { jsonBody } from "@/lib/hooks/use-load";
 import { mergeUniqueKeywords, topCandidates } from "../../pipeline/_utils/keywords";
 import { suggestedWords } from "../../pipeline/_utils/jobs";
 

@@ -15,7 +15,7 @@ import {
   type RuleSandboxResult,
   type RuleStressTestResponse,
 } from "@seo/shared";
-import { callBe, errorMessage } from "@/lib/be-client";
+import { callBe, errorMessage } from "@/lib/api/be-client";
 import { StatusBadge } from "../../_components/status";
 import { ModelPicker } from "../../writing/_components/model-picker";
 import { statusInfo } from "../../_utils/status.util";

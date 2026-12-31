@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { ClaudeSkillFileSchema, ClaudeSkillSaveSchema, ClaudeSkillSchema, parseSkillHeader, SKILL_FILE, type ClaudeSkill, type ClaudeSkillFile } from "@seo/shared";
-import { errorMessage } from "@/lib/be-client";
-import { anything } from "@/lib/use-load";
+import { errorMessage } from "@/lib/api/be-client";
+import { anything } from "@/lib/hooks/use-load";
 import { Spinner } from "../../_components/ui";
 import type { OwnerCall } from "../_utils/owner-call";
 import { Icon } from "./icon";

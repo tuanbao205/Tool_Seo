@@ -16,7 +16,7 @@ import {
   type RuleHealthSummary,
   type RuleModule,
 } from "@seo/shared";
-import { callBe, errorMessage } from "@/lib/be-client";
+import { callBe, errorMessage } from "@/lib/api/be-client";
 import { Modal } from "../../_components/modal";
 import { StatusBadge } from "../../_components/status";
 import { Pagination } from "../../_components/ui";

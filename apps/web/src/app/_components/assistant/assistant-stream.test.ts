@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { readSse } from "@/lib/sse";
+import { readSse } from "@/lib/api/sse";
 import { assistantEvent, type AssistantEvent } from "./assistant-stream";
 
 async function collect(chunks: Uint8Array[]) {

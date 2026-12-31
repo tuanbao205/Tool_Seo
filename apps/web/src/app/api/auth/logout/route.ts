@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { isAuthEnabled } from "@/lib/auth-config";
-import { ACCESS_COOKIE, clearAuthCookies, REFRESH_COOKIE, verifySameOriginCsrf } from "@/lib/auth-cookies";
-import { callBackendAuth, verifyAccessCookie } from "@/lib/auth-server";
+import { isAuthEnabled } from "@/lib/auth/auth-config";
+import { ACCESS_COOKIE, clearAuthCookies, REFRESH_COOKIE, verifySameOriginCsrf } from "@/lib/auth/auth-cookies";
+import { callBackendAuth, verifyAccessCookie } from "@/lib/auth/auth-server";
 
 export async function POST(request: NextRequest) {
   if (!verifySameOriginCsrf(request)) {

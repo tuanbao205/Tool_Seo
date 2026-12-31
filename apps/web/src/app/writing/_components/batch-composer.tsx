@@ -2,7 +2,7 @@
 
 import { WritingBatchSelectionSchema, type WritingBatchPreview, type WritingBatchSelection, type WritingBatchTone } from "@seo/shared";
 import { useRef, useState, type FormEvent } from "react";
-import { errorMessage } from "@/lib/be-client";
+import { errorMessage } from "@/lib/api/be-client";
 import { button, Card, field, primary, Problem } from "../../_components/ui";
 import { canConfirmBatch } from "../_utils/batch-api";
 import { TONES } from "./style-fields";

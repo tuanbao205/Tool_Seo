@@ -1,4 +1,4 @@
-import { Editor } from "./_components/editor";
+import { Editor } from "./_components/shared/editor";
 
 export default async function ArticlePage({ params, searchParams }: PageProps<"/writing/[id]">) {
   const { id } = await params;

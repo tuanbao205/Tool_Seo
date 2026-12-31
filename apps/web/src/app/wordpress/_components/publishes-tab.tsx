@@ -5,13 +5,13 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { z } from "zod";
-import { callBe, errorMessage } from "@/lib/be-client";
+import { callBe, errorMessage } from "@/lib/api/be-client";
 import {
   fetchWpPostLiveStatus,
   WP_ROLE_LABEL,
   WP_STATUS_META,
-} from "@/lib/wp-sites";
-import type { WebsiteLogin } from "@/app/writing/[id]/_utils/website-login";
+} from "@/lib/domain/wp-sites";
+import type { WebsiteLogin } from "@/app/writing/[id]/_utils/publish/website-login";
 import { Modal } from "../../_components/modal";
 import { button, EmptyState, field, Pagination, primary, Problem, Spinner } from "../../_components/ui";
 

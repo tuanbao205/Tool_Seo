@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ClaudeStreamEventSchema, ClaudeThreadSchema, type ClaudeThread } from "@seo/shared";
-import { errorMessage } from "@/lib/be-client";
-import { readSse } from "@/lib/sse";
+import { errorMessage } from "@/lib/api/be-client";
+import { readSse } from "@/lib/api/sse";
 import { applyEvent, EMPTY_ANSWER, type LiveAnswer } from "./live-answer";
 import { ownerHeaders, type OwnerCall } from "./owner-call";
 

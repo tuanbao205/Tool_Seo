@@ -4,8 +4,8 @@ import { WpCampaignPageSchema, WpSiteSchema, type WpCampaign, type WpSite } from
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { z } from "zod";
-import { callBe, errorMessage } from "@/lib/be-client";
-import { useList, useLoad } from "@/lib/use-load";
+import { callBe, errorMessage } from "@/lib/api/be-client";
+import { useList, useLoad } from "@/lib/hooks/use-load";
 import { button, Card, Pagination, primary, Problem, Spinner } from "../../../_components/ui";
 
 const SiteListSchema = z.array(WpSiteSchema);

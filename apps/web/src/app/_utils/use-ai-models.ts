@@ -2,7 +2,7 @@
 
 import type { AiModelRef } from "@seo/shared";
 import { useEffect, useState } from "react";
-import { AI_MODEL_EVENT, readAiModels, writeAiModels, type ModelFlow } from "@/lib/ai-model";
+import { AI_MODEL_EVENT, readAiModels, writeAiModels, type ModelFlow } from "@/lib/domain/ai-model";
 
 /** The models picked for a flow, kept the same in every picker on the page. */
 export function useAiModels(flow: ModelFlow): [AiModelRef[], (next: AiModelRef[]) => void] {

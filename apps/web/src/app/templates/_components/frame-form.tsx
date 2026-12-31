@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { Frame } from "@/lib/templates";
+import type { Frame } from "@/lib/domain/templates";
 import { Modal } from "../../_components/modal";
 import { field } from "../../_components/ui";
 import { SaveButtons, useSaveTemplate } from "./save-template";

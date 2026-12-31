@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { z } from "zod";
-import { callBe, errorMessage } from "@/lib/be-client";
-import { ProductNoteSchema, saveProductNote, type ProductNote } from "@/lib/confirm-product";
-import { anything, useLoad } from "@/lib/use-load";
+import { callBe, errorMessage } from "@/lib/api/be-client";
+import { ProductNoteSchema, saveProductNote, type ProductNote } from "@/lib/domain/confirm-product";
+import { anything, useLoad } from "@/lib/hooks/use-load";
 import { SELLS, SellsChoice } from "../../_components/sells-choice";
 import { button, Card, field, primary, Problem, Spinner } from "../../_components/ui";
 

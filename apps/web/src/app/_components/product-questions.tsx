@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { errorMessage } from "@/lib/be-client";
-import { answersText, onProductUnclear, saveProductNote, type Understanding } from "@/lib/confirm-product";
+import { errorMessage } from "@/lib/api/be-client";
+import { answersText, onProductUnclear, saveProductNote, type Understanding } from "@/lib/domain/confirm-product";
 import { button, field, primary, Spinner } from "./ui";
 import { SellsChoice } from "./sells-choice";
 

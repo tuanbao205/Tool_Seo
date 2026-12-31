@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { z } from "zod";
-import { callBe, errorMessage } from "@/lib/be-client";
-import { SheetPartsSchema, type Sheet } from "@/lib/templates";
-import { jsonBody } from "@/lib/use-load";
+import { callBe, errorMessage } from "@/lib/api/be-client";
+import { SheetPartsSchema, type Sheet } from "@/lib/domain/templates";
+import { jsonBody } from "@/lib/hooks/use-load";
 import { Modal } from "../../_components/modal";
 import { button, field, Problem } from "../../_components/ui";
 import { ModelPicker } from "../../writing/_components/model-picker";

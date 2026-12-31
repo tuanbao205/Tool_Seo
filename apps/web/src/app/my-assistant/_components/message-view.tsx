@@ -2,7 +2,7 @@
 
 import { memo, useDeferredValue, useMemo } from "react";
 import { parseWrittenArticle, type ClaudeMessage, type ClaudeRunRef } from "@seo/shared";
-import { useSmoothText } from "@/lib/use-smooth-text";
+import { useSmoothText } from "@/lib/hooks/use-smooth-text";
 import type { LiveAnswer } from "../_utils/live-answer";
 import { AskCard, type AskAnswers } from "./ask-card";
 import { startedRuns } from "../_utils/steps";

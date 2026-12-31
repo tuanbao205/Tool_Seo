@@ -19,10 +19,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod";
-import { callBe, errorMessage } from "@/lib/be-client";
-import { openMyClaude } from "@/lib/my-claude";
-import { jsonBody, useList } from "@/lib/use-load";
-import { WP_ROLE_LABEL, WP_STATUS_META } from "@/lib/wp-sites";
+import { callBe, errorMessage } from "@/lib/api/be-client";
+import { openMyClaude } from "@/lib/domain/my-claude";
+import { jsonBody, useList } from "@/lib/hooks/use-load";
+import { WP_ROLE_LABEL, WP_STATUS_META } from "@/lib/domain/wp-sites";
 import { button, Card, field, primary, Problem } from "../../../_components/ui";
 import { ModelPicker, readStoredAiModel } from "../../_components/model-picker";
 

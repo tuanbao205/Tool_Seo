@@ -1,9 +1,9 @@
 import { AI_MODELS_HEADER } from "@seo/shared";
 import { NextResponse, type NextRequest } from "next/server";
-import { currentUserEmail, isAuthEnabled } from "@/lib/auth-config";
-import { clearAuthCookies, verifySameOriginCsrf } from "@/lib/auth-cookies";
-import { attachRefreshedCookies, resolveSessionWithRefresh } from "@/lib/auth-server";
-import { forwardToBe } from "@/lib/be-proxy";
+import { currentUserEmail, isAuthEnabled } from "@/lib/auth/auth-config";
+import { clearAuthCookies, verifySameOriginCsrf } from "@/lib/auth/auth-cookies";
+import { attachRefreshedCookies, resolveSessionWithRefresh } from "@/lib/auth/auth-server";
+import { forwardToBe } from "@/lib/api/be-proxy";
 
 /** Long enough for an article to be written while it streams. */
 export const maxDuration = 300;

@@ -31,8 +31,8 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { BeHttpError, callBe, errorMessage } from "@/lib/be-client";
-import { anything, jsonBody, useList, useLoad } from "@/lib/use-load";
+import { BeHttpError, callBe, errorMessage } from "@/lib/api/be-client";
+import { anything, jsonBody, useList, useLoad } from "@/lib/hooks/use-load";
 import { button, Card, field, primary, Problem, Spinner, TaskLoading } from "../../_components/ui";
 import { ReviewModelPicker } from "../../_components/review-model-picker";
 import { FrameField } from "../../writing/_components/frame-field";

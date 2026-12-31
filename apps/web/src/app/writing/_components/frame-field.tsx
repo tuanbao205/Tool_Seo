@@ -3,9 +3,9 @@
 import { ARTICLE_FRAMES, AUTO_FRAME, detectFrame } from "@seo/shared";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { callBe } from "@/lib/be-client";
-import { SheetMatchSchema, TemplatesSchema } from "@/lib/templates";
-import { useList } from "@/lib/use-load";
+import { callBe } from "@/lib/api/be-client";
+import { SheetMatchSchema, TemplatesSchema } from "@/lib/domain/templates";
+import { useList } from "@/lib/hooks/use-load";
 import { field } from "../../_components/ui";
 
 type Kind = "blog" | "product";

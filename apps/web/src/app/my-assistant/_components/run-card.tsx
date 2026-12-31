@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { JobStatusSchema, RunDetailSchema, type ClaudeRunRef, type JobStatus, type RunDetailDto } from "@seo/shared";
-import { useLoad } from "@/lib/use-load";
+import { useLoad } from "@/lib/hooks/use-load";
 import { StepMark } from "../../_components/task-progress";
 import { TaskLoading } from "../../_components/ui";
 import { BUSY } from "../../research/_components/labels";

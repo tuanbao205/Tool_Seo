@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { errorMessage } from "@/lib/be-client";
-import { useLoad } from "@/lib/use-load";
+import { errorMessage } from "@/lib/api/be-client";
+import { useLoad } from "@/lib/hooks/use-load";
 import { button, Card, Problem, Spinner } from "../../_components/ui";
 import { BatchStatusSchema, batchStatuses as statuses, isBatchActive as active, cancelWritingBatch, retryWritingBatchArticle, writingBatchPath, type BatchDetail } from "../_utils/batch-api";
 import { BatchTopics, type BatchTopicRow } from "./batch-topics";

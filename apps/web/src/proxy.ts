@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { isAuthEnabled } from "@/lib/auth-config";
-import { ACCESS_COOKIE, clearAuthCookies, LEGACY_SESSION_COOKIE, REFRESH_COOKIE, setAuthCookies } from "@/lib/auth-cookies";
-import { resolveSessionWithRefresh } from "@/lib/auth-server";
+import { isAuthEnabled } from "@/lib/auth/auth-config";
+import { ACCESS_COOKIE, clearAuthCookies, LEGACY_SESSION_COOKIE, REFRESH_COOKIE, setAuthCookies } from "@/lib/auth/auth-cookies";
+import { resolveSessionWithRefresh } from "@/lib/auth/auth-server";
 
 export async function proxy(request: NextRequest) {
   if (!isAuthEnabled(process.env)) return NextResponse.next();

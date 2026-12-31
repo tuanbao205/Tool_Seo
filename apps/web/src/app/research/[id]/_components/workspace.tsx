@@ -2,8 +2,8 @@
 
 import { CompetitorRunsResponseSchema, effective, isEdited, isWholeCatalog, type ProductGroupDto, type RunDetailDto } from "@seo/shared";
 import { useState } from "react";
-import { startFromCluster } from "@/lib/competitor-handoff";
-import { useList } from "@/lib/use-load";
+import { startFromCluster } from "@/lib/domain/competitor-handoff";
+import { useList } from "@/lib/hooks/use-load";
 import { button, field, Pagination, primary, Problem } from "../../../_components/ui";
 import { StatusBadge } from "../../../_components/status";
 import { statusInfo } from "../../../_utils/status.util";

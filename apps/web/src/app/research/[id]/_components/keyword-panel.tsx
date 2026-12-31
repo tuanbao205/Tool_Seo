@@ -1,7 +1,7 @@
 "use client"; // status, product group and the AI's reason for one keyword
 
 import { effective, isEdited, type KeywordDto, type ProductGroupDto } from "@seo/shared";
-import { keywordRunId, startFromKeyword } from "@/lib/competitor-handoff";
+import { keywordRunId, startFromKeyword } from "@/lib/domain/competitor-handoff";
 import { button, field } from "../../../_components/ui";
 import { DROP, KEYWORD_STATUS, SOURCE } from "../../_components/labels";
 import { CompetitorButton } from "./competitor-button";

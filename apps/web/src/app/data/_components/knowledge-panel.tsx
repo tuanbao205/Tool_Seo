@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { z } from "zod";
-import { callBe, errorMessage } from "@/lib/be-client";
-import { anything, jsonBody, useLoad } from "@/lib/use-load";
+import { callBe, errorMessage } from "@/lib/api/be-client";
+import { anything, jsonBody, useLoad } from "@/lib/hooks/use-load";
 import { StatusBadge } from "../../_components/status";
 import { button, Card, field, primary, Problem, Spinner } from "../../_components/ui";
 

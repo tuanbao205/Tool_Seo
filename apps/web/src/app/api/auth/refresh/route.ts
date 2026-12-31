@@ -1,8 +1,8 @@
 import { InternalAuthResultSchema } from "@seo/shared";
 import { NextResponse, type NextRequest } from "next/server";
-import { isAuthEnabled } from "@/lib/auth-config";
-import { clearAuthCookies, REFRESH_COOKIE, setAuthCookies, verifySameOriginCsrf } from "@/lib/auth-cookies";
-import { callBackendAuth, extractErrorMessage, toPublicAuthJson } from "@/lib/auth-server";
+import { isAuthEnabled } from "@/lib/auth/auth-config";
+import { clearAuthCookies, REFRESH_COOKIE, setAuthCookies, verifySameOriginCsrf } from "@/lib/auth/auth-cookies";
+import { callBackendAuth, extractErrorMessage, toPublicAuthJson } from "@/lib/auth/auth-server";
 
 export async function POST(request: NextRequest) {
   if (!isAuthEnabled(process.env)) {

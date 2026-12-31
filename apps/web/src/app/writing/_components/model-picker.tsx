@@ -7,9 +7,9 @@ import {
 } from "@seo/shared";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import { readAiModels, type ModelFlow } from "@/lib/ai-model";
-import { isLocked, myClaude, openMyClaude, usesMyClaude, type ClaudeFlow } from "@/lib/my-claude";
-import { useList } from "@/lib/use-load";
+import { readAiModels, type ModelFlow } from "@/lib/domain/ai-model";
+import { isLocked, myClaude, openMyClaude, usesMyClaude, type ClaudeFlow } from "@/lib/domain/my-claude";
+import { useList } from "@/lib/hooks/use-load";
 import { button, field } from "../../_components/ui";
 import { useAiModels } from "../../_utils/use-ai-models";
 

@@ -2,7 +2,7 @@
 
 import { useCallback, useState } from "react";
 import { AiSettingsDtoSchema, type AiSettingsDto } from "@seo/shared";
-import { BeHttpError, callBe, errorMessage } from "@/lib/be-client";
+import { BeHttpError, callBe, errorMessage } from "@/lib/api/be-client";
 import { Card, Spinner, field, primary } from "../../_components/ui";
 import { FeatureModels } from "./feature-models";
 import { ProviderForm } from "./provider-form";

@@ -2,7 +2,7 @@
 
 import { WpCampaignSchema } from "@seo/shared";
 import Link from "next/link";
-import { useLoad } from "@/lib/use-load";
+import { useLoad } from "@/lib/hooks/use-load";
 
 export function CampaignArticleBar({
   campaignId,

@@ -9,14 +9,14 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { z } from "zod";
-import { callBe, errorMessage } from "@/lib/be-client";
+import { callBe, errorMessage } from "@/lib/api/be-client";
 import {
   normalizeWpSiteOrigin,
   pingWpSitePublic,
   WP_ROLE_LABEL,
-} from "@/lib/wp-sites";
-import type { WebsiteLogin } from "@/app/writing/[id]/_utils/website-login";
-import { checkWpPublishLogin } from "@/app/writing/[id]/_utils/wp-publish";
+} from "@/lib/domain/wp-sites";
+import type { WebsiteLogin } from "@/app/writing/[id]/_utils/publish/website-login";
+import { checkWpPublishLogin } from "@/app/writing/[id]/_utils/publish/wp-publish";
 import { Modal } from "../../_components/modal";
 import { button, EmptyState, field, primary, Problem, Spinner } from "../../_components/ui";
 

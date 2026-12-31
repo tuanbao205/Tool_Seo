@@ -4,7 +4,7 @@ import { isActive } from "../../_components/sidebar";
 import { BatchList } from "./batch-list";
 
 const { load } = vi.hoisted(() => ({ load: vi.fn() }));
-vi.mock("@/lib/use-load", () => ({ useLoad: load }));
+vi.mock("@/lib/hooks/use-load", () => ({ useLoad: load }));
 
 it("renders the empty batch list and a creation link", () => {
   load.mockReturnValue({ data: { batches: [], total: 0, hasActive: false } });

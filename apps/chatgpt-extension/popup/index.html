@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Hupuna SEO — ChatGPT Import</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div>
+        <h1>Hupuna SEO Import</h1>
+        <p id="conn-badge" class="badge">Chưa kết nối</p>
+      </div>
+      <button id="btn-disconnect" class="btn btn-ghost hidden" type="button">Ngắt kết nối</button>
+    </header>
+
+    <main class="container">
+      <!-- Connect Panel -->
+      <section id="connect-section" class="card">
+        <h2>Kết nối tài khoản Tool SEO</h2>
+        <p class="hint">
+          Vào trang <strong>Hồ sơ tài khoản (/account)</strong> trên Tool SEO → tạo <strong>Extension Token</strong> rồi dán vào đây.
+        </p>
+        <label class="field-group">
+          <span>Địa chỉ Tool SEO</span>
+          <input id="input-app-url" type="url" value="https://tool-seo-web.vercel.app" placeholder="https://tool-seo-web.vercel.app" />
+        </label>
+        <label class="field-group">
+          <span>Extension Token</span>
+          <input id="input-token" type="password" placeholder="ext_..." autocomplete="off" />
+        </label>
+        <button id="btn-connect" class="btn btn-primary full" type="button">Kết nối tài khoản</button>
+      </section>
+
+      <!-- Import Workspace -->
+      <section id="import-section" class="hidden">
+        <div class="card">
+          <h2>1. Chọn nội dung từ tab ChatGPT</h2>
+          <div class="row">
+            <button id="btn-selection" class="btn full" type="button">Lấy đoạn đang bôi đen</button>
+            <button id="btn-turns" class="btn full" type="button">Chọn phản hồi trên trang</button>
+          </div>
+          <div id="turns-picker" class="turns-picker hidden"></div>
+        </div>
+
+        <div class="card">
+          <h2>2. Xem trước & Chỉnh sửa</h2>
+          <label class="field-group">
+            <span>Tiêu đề nguồn</span>
+            <input id="input-title" type="text" placeholder="VD: Nghiên cứu hộp carton 3 lớp" />
+          </label>
+          <label class="field-group">
+            <span>Tags (ngăn cách dấu phẩy)</span>
+            <input id="input-tags" type="text" placeholder="chatgpt, carton, nghien-cuu" />
+          </label>
+          <label class="field-group">
+            <div class="label-row">
+              <span>Nội dung Markdown</span>
+              <span id="word-counter" class="muted">0 từ</span>
+            </div>
+            <textarea id="input-content" rows="9" placeholder="Nội dung sẽ hiện ở đây để bạn kiểm tra hoặc sửa trước khi đồng bộ…"></textarea>
+          </label>
+          <div class="row">
+            <button id="btn-sync" class="btn btn-primary full" type="button">Đồng bộ về Tool SEO</button>
+          </div>
+        </div>
+      </section>
+
+      <div id="status-box" class="status hidden" role="status"></div>
+    </main>
+
+    <script type="module" src="../dist/popup/popup.js"></script>
+  </body>
+</html>

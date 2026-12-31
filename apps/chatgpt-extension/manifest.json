@@ -1,0 +1,22 @@
+{
+  "manifest_version": 3,
+  "name": "Hupuna SEO — ChatGPT Content Import",
+  "version": "1.0.0",
+  "description": "Nhập nội dung hội thoại ChatGPT do bạn chủ động chọn về kho Nguồn nghiên cứu của Hupuna Tool SEO.",
+  "permissions": ["activeTab", "scripting", "storage"],
+  "host_permissions": [
+    "https://chatgpt.com/*",
+    "https://chat.openai.com/*",
+    "https://tool-seo-web.vercel.app/*",
+    "http://localhost/*",
+    "http://127.0.0.1/*"
+  ],
+  "background": {
+    "service_worker": "dist/background/service-worker.js",
+    "type": "module"
+  },
+  "action": {
+    "default_popup": "popup/index.html",
+    "default_title": "Nhập nội dung ChatGPT về Tool SEO"
+  }
+}

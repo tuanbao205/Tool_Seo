@@ -12,7 +12,7 @@ export class RateLimitService {
 
   /** Enforces a fixed-window rate limit using Redis when available, falling back cleanly to in-memory. */
   async consume(
-    scope: 'login' | 'register' | 'refresh',
+    scope: 'login' | 'register' | 'refresh' | 'content-import' | 'ext-token',
     key: string,
     maxRequests: number,
     windowMs: number,

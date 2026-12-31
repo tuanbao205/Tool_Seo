@@ -28,7 +28,7 @@ from writer.infra.sse import event
 MAX_REF_URLS = 5
 MAX_REF_CHARS_PER_URL = 4500
 
-_MD_HEADING = re.compile(r"^\s*(#{1,4})\s+(.+?)\s*#*\s*$")
+_MD_HEADING = re.compile(r"^\s*(#{1,6})\s+(.+?)\s*#*\s*$")
 _TAG_HEADING = re.compile(r"^\s*(?:\*{1,2}|_{1,2})?(?:H([1-4]))(?:\*{1,2}|_{1,2})?\s*[:\-–—\.]\s*(.+?)\s*$", re.IGNORECASE)
 _SUB_NUMBERED = re.compile(r"^\s*(?:\*{1,2})?\d+\.\d+(?:\.\d+)?[.)]?\s+(.+?)\s*$")
 _ROMAN_HEADING = re.compile(r"^\s*(?:\*{1,2})?[IVXLCDM]+[.)]\s+(.+?)\s*$")
@@ -176,10 +176,25 @@ def parse_outline_text(raw: str, focus_keyword: str, target_words: int = 1500) -
                 add_section(lvl, text)
             continue
 
-        # 3. Markdown headings (# / ## / ###)
+        # 3. Markdown headings (# / ## / ### / ####) — unwrap combined forms like `### **H2: ...**`
         if m_md := _MD_HEADING.match(stripped):
             lvl = len(m_md.group(1))
             text = _clean_md_bold(m_md.group(2))
+            if inner_meta := _META_LINE.match(text):
+                key = inner_meta.group(1).lower()
+                val = _clean_md_bold(inner_meta.group(2))
+                if key.startswith("title"):
+                    title = val
+                elif key.startswith(("meta", "mô tả")):
+                    meta = val
+                elif key.startswith(("slug", "đường dẫn")):
+                    slug = slugify_vi(val)
+                elif key.startswith(("sapo", "mở bài")):
+                    sapo_note = val
+                continue
+            if inner_tag := _TAG_HEADING.match(text):
+                lvl = int(inner_tag.group(1))
+                text = _clean_md_bold(inner_tag.group(2))
             if _BRIEF_META_SECTION.search(text):
                 enter_brief_meta(text)
                 continue

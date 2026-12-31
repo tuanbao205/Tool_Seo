@@ -113,7 +113,7 @@ export function buildChatGptStep3OutlinePrompt(
     "- <Câu hỏi 3?>",
     "- <Câu hỏi 4?>",
     "",
-    "Lưu ý: Không thêm lời giải thích mở đầu/kết thúc thừa, không bọc heading trong dấu `**`.",
+    "Lưu ý: Không thêm lời giải thích mở đầu/kết thúc thừa, không thêm dấu `#` trước `H1:/H2:/H3:` và không bọc heading trong dấu `**`.",
   ].join("\n");
 }
 
@@ -141,7 +141,7 @@ export function buildChatGptAllInOnePrompt(ctx: ChatGptPipelineContext): string 
     "H2: <Mục 1> (200–250 từ)",
     "- <Ý chính 1>",
     "- <Ý chính 2>",
-    "(Tiếp tục các H2/H3 phù hợp tổng số từ mục tiêu, kết thúc bằng `H2: Câu hỏi thường gặp` với 4–5 câu hỏi. Không bọc heading trong `**`.)",
+    "(Tiếp tục các H2/H3 phù hợp tổng số từ mục tiêu, kết thúc bằng `H2: Câu hỏi thường gặp` với 4–5 câu hỏi. Không thêm dấu `#` trước `H1:/H2:/H3:` và không bọc heading trong `**`.)",
   ].join("\n");
 }
 

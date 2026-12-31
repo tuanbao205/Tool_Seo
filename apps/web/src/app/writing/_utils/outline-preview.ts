@@ -19,7 +19,7 @@ export type OutlinePreviewData = {
   estimatedWords: number;
 };
 
-const MD_HEADING = /^\s*(#{1,4})\s+(.+?)\s*#*\s*$/;
+const MD_HEADING = /^\s*(#{1,6})\s+(.+?)\s*#*\s*$/;
 const TAG_HEADING = /^\s*(?:\*{1,2}|_{1,2})?H([1-4])(?:\*{1,2}|_{1,2})?\s*[:\-–—.]\s*(.+?)\s*$/i;
 const SUB_NUMBERED = /^\s*(?:\*{1,2})?\d+\.\d+(?:\.\d+)?[.)]?\s+(.+?)\s*$/;
 const ROMAN_HEADING = /^\s*(?:\*{1,2})?[IVXLCDM]+[.)]\s+(.+?)\s*$/;
@@ -134,8 +134,21 @@ export function previewOutlineText(raw: string, focusKeyword: string, targetWord
 
     const mMd = stripped.match(MD_HEADING);
     if (mMd) {
-      const lvl = mMd[1].length;
-      const text = cleanBold(mMd[2]);
+      let lvl = mMd[1].length;
+      let text = cleanBold(mMd[2]);
+      const innerMeta = text.match(META_LINE);
+      if (innerMeta) {
+        const key = innerMeta[1].toLowerCase();
+        const val = cleanBold(innerMeta[2]);
+        if (key.startsWith("title")) title = val;
+        else if (key.startsWith("meta") || key.startsWith("mô tả")) meta = val;
+        continue;
+      }
+      const innerTag = text.match(TAG_HEADING);
+      if (innerTag) {
+        lvl = Number(innerTag[1]);
+        text = cleanBold(innerTag[2]);
+      }
       if (BRIEF_META_SECTION.test(text)) {
         enterBriefMeta(text);
         continue;

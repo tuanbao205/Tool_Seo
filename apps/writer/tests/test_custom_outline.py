@@ -319,3 +319,36 @@ def test_direct_prompt_write_runs_end_to_end_without_stream_error(client, llm):
     detail = client.get(f"/writing/articles/{article_id}", headers=HEADERS).json()
     assert detail["status"] == "draft"
     assert detail["draft"]["draft"]["sections"][0]["heading"] == "Đặc điểm hộp carton 3 lớp"
+
+
+def test_parse_outline_unwraps_markdown_hash_combined_with_h_tags():
+    raw = """
+### **Title SEO:** Màng PE, màng chít đóng gói hàng hóa | Hupuna
+### **Meta Description:** Mua màng PE trắng, đen đủ khổ tại Hupuna.
+## **H1: Màng PE – Màng chít đóng gói hàng hóa**
+
+### **H2: Màng PE là gì? (130 từ)**
+- Giải đáp khái niệm sản phẩm
+
+### **H2: Các loại màng PE Hupuna đang cung cấp**
+#### **H3: Màng PE trắng**
+- Dễ kiểm tra hàng hóa bên trong
+#### **H3: Màng PE đen**
+- Che kín hàng hóa, tránh lộ thông tin
+
+### **H2: Câu hỏi thường gặp**
+- Màng PE có tái chế được không?
+"""
+    parsed = parse_outline_text(raw, "màng pe", 1500)
+    assert parsed["titles"][0] == "Màng PE, màng chít đóng gói hàng hóa | Hupuna"
+    assert parsed["meta"] == "Mua màng PE trắng, đen đủ khổ tại Hupuna."
+    assert parsed["h1"] == "Màng PE – Màng chít đóng gói hàng hóa"
+    assert [(s["level"], s["heading"]) for s in parsed["sections"]] == [
+        (2, "Màng PE là gì?"),
+        (2, "Các loại màng PE Hupuna đang cung cấp"),
+        (3, "Màng PE trắng"),
+        (3, "Màng PE đen"),
+    ]
+    assert parsed["sections"][0]["targetWords"] == 130
+    assert parsed["faq"] == ["Màng PE có tái chế được không?"]
+

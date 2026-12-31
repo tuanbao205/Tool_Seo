@@ -4,6 +4,7 @@ import { AuthMeResponseSchema, type AuthUser } from "@seo/shared";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { button, Card, Problem, Spinner } from "../../_components/ui";
+import { ExtensionTokensCard } from "./extension-tokens-card";
 
 const STATUS_META: Record<AuthUser["status"], { label: string; className: string }> = {
   active: { label: "Đang hoạt động", className: "bg-ok/10 text-ok" },
@@ -131,6 +132,10 @@ export function AccountProfile() {
           </button>
         </div>
       </Card>
+
+      <div className="lg:col-span-2">
+        <ExtensionTokensCard />
+      </div>
     </div>
   );
 }

@@ -52,5 +52,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!login|register|api/|_next/|.*\\..*).*)", "/api/((?!auth/).*)"],
+  matcher: ["/((?!login|register|api/|_next/|.*\\..*).*)", "/api/((?!auth/|extension/).*)"],
 };

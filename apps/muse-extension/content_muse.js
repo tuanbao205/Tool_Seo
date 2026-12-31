@@ -8,8 +8,24 @@
   const APPROVAL = '[data-testid="hatch-inline-approval-card"]';
   const LOGIN_HINTS = ["log in", "sign in", "create an account", "use another account"];
   const QUOTA_HINTS = ["out of credits", "usage limit", "limit reached", "token limit"];
+  const generations = new Map();
 
-  const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const pause = (ms, signal) => new Promise((resolve, reject) => {
+    if (signal.aborted) {
+      reject(Object.assign(new Error("Yêu cầu tạo ảnh đã bị hủy."), { code: "REQUEST_CANCELLED" }));
+      return;
+    }
+    const timer = setTimeout(() => {
+      signal.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    function onAbort() {
+      clearTimeout(timer);
+      signal.removeEventListener("abort", onAbort);
+      reject(Object.assign(new Error("Yêu cầu tạo ảnh đã bị hủy."), { code: "REQUEST_CANCELLED" }));
+    }
+    signal.addEventListener("abort", onAbort, { once: true });
+  });
   const emitProgress = (requestId, phase, message, percent) => {
     chrome.runtime.sendMessage({
       target: "muse-image-bridge-progress",
@@ -36,15 +52,16 @@
     };
   }
 
-  async function waitForFreshThread() {
+  async function waitForFreshThread(signal) {
     const deadline = Date.now() + 35000;
     while (Date.now() < deadline) {
+      if (signal.aborted) throw Object.assign(new Error("Yêu cầu tạo ảnh đã bị hủy."), { code: "REQUEST_CANCELLED" });
       const state = pageState();
       if (LOGIN_HINTS.some((hint) => state.head.toLowerCase().includes(hint))) {
         throw Object.assign(new Error("Bạn cần đăng nhập Muse trong tab trình duyệt rồi thử lại."), { code: "AUTH_REQUIRED" });
       }
       if (state.ready && state.path === "/thread/new" && state.bubbles.length === 0) return state;
-      await pause(250);
+      await pause(250, signal);
     }
     const state = pageState();
     if (LOGIN_HINTS.some((hint) => state.head.toLowerCase().includes(hint))) {
@@ -62,7 +79,7 @@
     textarea.dispatchEvent(new Event("input", { bubbles: true }));
   }
 
-  async function attachImages(images) {
+  async function attachImages(images, signal) {
     if (!images.length) return;
     const input = document.querySelector('input[type="file"]');
     if (!input) throw Object.assign(new Error("Muse không hiển thị ô đính kèm ảnh."), { code: "REFERENCE_ATTACH_FAILED" });
@@ -78,10 +95,10 @@
     }
     input.files = data.files;
     input.dispatchEvent(new Event("change", { bubbles: true }));
-    await pause(800);
+    await pause(800, signal);
   }
 
-  async function clickSend() {
+  async function clickSend(signal) {
     const button = [...document.querySelectorAll("button,[role=button]")]
       .filter((node) => node.offsetParent !== null)
       .find((node) => /send|submit|发送|送信/i.test(`${node.getAttribute("aria-label") || ""} ${node.getAttribute("data-testid") || ""}`));
@@ -93,7 +110,7 @@
     if (!textarea) throw Object.assign(new Error("Không tìm thấy ô nhập prompt trên Muse."), { code: "AUTH_REQUIRED" });
     textarea.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", bubbles: true }));
     textarea.dispatchEvent(new KeyboardEvent("keyup", { key: "Enter", code: "Enter", bubbles: true }));
-    await pause(400);
+    await pause(400, signal);
     if (textarea.value) throw Object.assign(new Error("Muse không nhận được lệnh gửi prompt."), { code: "MUSE_SEND_FAILED" });
   }
 
@@ -118,8 +135,8 @@
     return links;
   }
 
-  async function fetchDataUrl(url) {
-    const response = await fetch(url, { credentials: "include" });
+  async function fetchDataUrl(url, signal) {
+    const response = await fetch(url, { credentials: "include", signal });
     if (!response.ok) throw new Error(`Muse trả HTTP ${response.status} khi tải ảnh.`);
     const blob = await response.blob();
     const bytes = new Uint8Array(await blob.arrayBuffer());
@@ -136,43 +153,51 @@
     return { dataUrl: `data:${mime};base64,${btoa(binary)}`, mime };
   }
 
-  async function findGeneratedImage(baseAttachmentCount) {
+  async function findGeneratedImage(baseAttachmentCount, signal) {
     const state = pageState();
     for (const attachment of state.attachments.slice(baseAttachmentCount)) {
       if (attachment.src) {
-        try { return await fetchDataUrl(attachment.src); } catch { /* Try links in the final reply. */ }
+        try { return await fetchDataUrl(attachment.src, signal); } catch (cause) {
+          if (signal.aborted) throw cause;
+          /* Try links in the final reply. */
+        }
       }
     }
     for (const url of lastBubbleMedia()) {
-      try { return await fetchDataUrl(url); } catch { /* Continue to the next candidate. */ }
+      try { return await fetchDataUrl(url, signal); } catch (cause) {
+        if (signal.aborted) throw cause;
+        /* Continue to the next candidate. */
+      }
     }
     return null;
   }
 
-  async function generate(request) {
-    const ready = await waitForFreshThread();
+  async function generate(request, signal) {
+    const ready = await waitForFreshThread(signal);
     if (!ready.hasInput) throw Object.assign(new Error("Bạn cần đăng nhập Muse trong tab trình duyệt rồi thử lại."), { code: "AUTH_REQUIRED" });
     const references = Array.isArray(request.referenceImages) ? request.referenceImages : [];
     emitProgress(request.requestId, "reference", references.length ? "Đang đính ảnh tham chiếu…" : "Đang chuẩn bị prompt…", 15);
-    await attachImages(references);
+    await attachImages(references, signal);
+    if (signal.aborted) throw Object.assign(new Error("Yêu cầu tạo ảnh đã bị hủy."), { code: "REQUEST_CANCELLED" });
     const baseAttachmentCount = pageState().attachments.length;
     const aspectRatio = request.size || "1:1";
     const prompt = `Generate an image (aspect ratio ${aspectRatio}). Keep Vietnamese product, material, packaging, and cultural terms in the user's scene in Vietnamese. Use concise English only for camera, lighting, composition, or depth-of-field directions when useful; do not translate the whole scene or repeat details in both languages. Scene: ${request.prompt}`;
     setPrompt(prompt);
-    await clickSend();
+    await clickSend(signal);
     emitProgress(request.requestId, "generate", "Muse đang tạo ảnh…", 25);
 
     const deadline = Date.now() + 360000;
     let askedAgain = false;
     let lastProgress = 0;
     while (Date.now() < deadline) {
+      if (signal.aborted) throw Object.assign(new Error("Yêu cầu tạo ảnh đã bị hủy."), { code: "REQUEST_CANCELLED" });
       denyApprovals();
       const state = pageState();
       const text = `${state.bodyTail} ${state.bubbles.at(-1)?.innerText || ""}`.toLowerCase();
       if (QUOTA_HINTS.some((hint) => text.includes(hint))) {
         throw Object.assign(new Error("Tài khoản Muse đã hết quota hoặc chạm giới hạn sử dụng."), { code: "QUOTA_EXCEEDED" });
       }
-      const result = await findGeneratedImage(baseAttachmentCount);
+      const result = await findGeneratedImage(baseAttachmentCount, signal);
       if (result) {
         emitProgress(request.requestId, "complete", "Đã nhận ảnh từ Muse.", 100);
         return result;
@@ -181,14 +206,14 @@
       if (!askedAgain && elapsed > 20000 && !state.generating && state.bubbles.length > 0) {
         askedAgain = true;
         setPrompt("Please provide the generated image as an image attachment in this chat. Do not only describe it.");
-        await clickSend();
+        await clickSend(signal);
         emitProgress(request.requestId, "retry", "Muse chỉ trả lời bằng chữ; đang yêu cầu ảnh thêm một lần…", 55);
       }
       if (Date.now() - lastProgress > 1800) {
         lastProgress = Date.now();
         emitProgress(request.requestId, "generate", "Đang chờ Muse hoàn tất ảnh…", Math.min(92, 25 + Math.floor(elapsed / 5000)));
       }
-      await pause(1200);
+      await pause(1200, signal);
     }
     throw Object.assign(new Error("Muse chưa trả ảnh trong 6 phút."), { code: "MUSE_GENERATION_TIMEOUT" });
   }
@@ -206,6 +231,16 @@
 
   chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     if (message?.target !== "muse-image-bridge") return false;
+    if (message.action === "cancelGeneration") {
+      const controller = generations.get(message.requestId);
+      if (controller) {
+        controller.abort();
+        const stopButton = document.querySelector('button[aria-label*="Stop" i]');
+        if (stopButton && !stopButton.disabled) stopButton.click();
+      }
+      sendResponse({ ok: true });
+      return false;
+    }
     if (message.action === "authStatus") {
       checkLogin().then(
         (loginStatus) => sendResponse({ ok: true, loginStatus }),
@@ -214,10 +249,14 @@
       return true;
     }
     if (message.action !== "generateImage") return false;
-    generate(message).then(
+    const controller = new AbortController();
+    generations.set(message.requestId, controller);
+    generate(message, controller.signal).then(
       (result) => sendResponse({ ok: true, ...result }),
       (cause) => sendResponse({ ok: false, code: cause.code || "MUSE_GENERATION_FAILED", message: cause.message || "Muse chưa tạo được ảnh." }),
-    );
+    ).finally(() => {
+      if (generations.get(message.requestId) === controller) generations.delete(message.requestId);
+    });
     return true;
   });
 })();

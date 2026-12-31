@@ -437,6 +437,32 @@ class ImageService(DraftService):
         prompt = brief.edited_picture(self.llm, image.shot, change, branded=original is None)
         return self._edit_picture(prompt, source, _image_mime(source), cancelled)
 
+    def import_extension_image(self, article_id: int, index: int, draft_version_id: int,
+                               original: bytes, mime: str, accept: bool = False) -> None:
+        article = views.require_article(self.store, article_id)
+        if article["draft_version_id"] != draft_version_id or not 0 <= index < len(article["images"]):
+            raise ApiError(409, "IMAGE_CHANGED", "Gợi ý ảnh đã thay đổi; hãy tải lại bài viết")
+        current = ImageIdea.model_validate(article["images"][index])
+        branded = self._brand_generated_image(original, mime)
+        suffix = {"image/png": "png", "image/jpeg": "jpg", "image/webp": "webp"}[mime]
+        image_id = uuid4().hex
+        folder = self.image_dir / str(article_id)
+        folder.mkdir(parents=True, exist_ok=True)
+        path = folder / f"{image_id}.{suffix}"
+        try:
+            path.write_bytes(branded)
+            saved = self.store.set_generated_image(article_id, index, draft_version_id, current.shot,
+                                                   image_id, "muse-extension", pending=not accept,
+                                                   versions=[dump(v) for v in _versions(current) or []])
+        except Exception:
+            path.unlink(missing_ok=True)
+            raise
+        if not saved:
+            path.unlink(missing_ok=True)
+            raise ApiError(409, "IMAGE_CHANGED", "Gợi ý ảnh đã thay đổi; hãy tải lại bài viết")
+        self._keep(image_id, article_id, branded)
+        self._keep(f"{image_id}.original", article_id, original)
+
     def generate_standalone(self, prompt: str) -> dict:
         image, mime, model = self._generate_from_prompt(brief.new_picture(self.llm, prompt))
         return self._save_standalone(image, mime, prompt, model)

@@ -7,6 +7,7 @@ import { DEFAULT_CLAUDE_MODEL, ExportPackageSchema, FoundImagesSchema, type Arti
 import { ArticleDetailSchema } from "../../_utils/article-contract";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import Script from "next/script";
 import { callBe, errorMessage } from "@/lib/be-client";
 import { button, field, primary, Problem, TaskLoading } from "../../../_components/ui";
 import { SlidingTabs } from "../../../_components/sliding-tabs";
@@ -26,6 +27,7 @@ import { useAutoAccept } from "../_utils/auto-accept";
 import { useImageJobs } from "../_utils/use-image-jobs";
 import { downloadPicture, notOnWebsite, uploadStem } from "../_utils/website-images";
 import { shrinkImage } from "../_utils/shrink-image";
+import { Modal } from "../../../_components/modal";
 import { occurrences, tokens } from "../_utils/seo-check";
 import { z } from "zod";
 
@@ -34,6 +36,10 @@ const suggestingFor = new Set<number>();
 /** Pictures found but not yet picked, by article: reopening the tab must not search again. */
 const foundFor = new Map<number, FoundImages>();
 const MuseStatusSchema = z.object({ status: z.string(), required: z.boolean().optional(), message: z.string().optional() });
+const LibraryPageSchema = z.object({
+  items: z.array(z.object({ id: z.string(), prompt: z.string(), mime: z.string(), createdAt: z.string() })),
+  total: z.number(),
+});
 type ImageMode = "find" | "make";
 
 type Picture = ArticleDetail["images"][number];
@@ -78,17 +84,24 @@ export function ExportTab({ detail, patch, visible, settle, openChecks, overview
   const [busy, setBusy] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [imageError, setImageError] = useState<string | null>(null);
+  const [imageProgress, setImageProgress] = useState<{ message: string; percent: number } | null>(null);
   const autoAccept = useAutoAccept();
   const [mode, setMode] = useState<ImageMode>("find");
   const [found, setFound] = useState<FoundImages | null>(() => foundFor.get(detail.id) ?? null);
   /** Which proposed picture is being looked at, by place. */
   const [looking, setLooking] = useState<Record<number, number>>({});
   const [makerProblem, setMakerProblem] = useState("");
-  const makerDown = makerProblem !== "";
   /** Places whose search failed, to offer it again with the owner's Claude. */
   const [failedFind, setFailedFind] = useState<number[]>([]);
   const finder = useMyClaude("writing") ? "Claude" : "AI";
   const [zoomIndex, setZoomIndex] = useState<number | null>(null);
+  const [libraryIndex, setLibraryIndex] = useState<number | null>(null);
+  const [librarySearch, setLibrarySearch] = useState("");
+  const [libraryQuery, setLibraryQuery] = useState("");
+  const [libraryPage, setLibraryPage] = useState<z.infer<typeof LibraryPageSchema> | null>(null);
+  const [libraryOffset, setLibraryOffset] = useState(0);
+  const [libraryLoading, setLibraryLoading] = useState(false);
+  const [libraryError, setLibraryError] = useState<string | null>(null);
   const [editingImage, setEditingImage] = useState<{ index: number; alt: string; caption: string } | null>(null);
   /** The picture whose edit form is open, by place. */
   const [changing, setChanging] = useState<number | null>(null);
@@ -147,8 +160,47 @@ export function ExportTab({ detail, patch, visible, settle, openChecks, overview
     if (detail.draftVersionId === null) return;
     setBusy("images-generate");
     setImageError(null);
-    await startImages(detail.draftVersionId, indexes, autoAccept.on);
-    setBusy("");
+    setImageProgress(null);
+    try {
+      if (!window.MuseExtension) throw new Error("Chưa thấy Muse Extension. Hãy cài Extension rồi tải lại trang.");
+      await window.MuseExtension.ping();
+      for (const [order, index] of indexes.entries()) {
+        const idea = detail.images[index];
+        if (!idea) continue;
+        setImageProgress({ message: `Đang tạo ảnh ${order + 1}/${indexes.length} bằng Muse…`, percent: Math.round(order / indexes.length * 100) });
+        const result = await window.MuseExtension.generateImage({
+          prompt: `Ảnh cho bài viết về ${detail.focusKeyword}. Cảnh cần tạo: ${idea.shot}`,
+          size: "1:1",
+          onProgress: (progress) => setImageProgress({
+            message: `Ảnh ${order + 1}/${indexes.length}: ${progress.message}`,
+            percent: Math.round((order + (progress.percent ?? 0) / 100) / indexes.length * 100),
+          }),
+        });
+        setImageProgress({ message: `Đang lưu ảnh ${order + 1}/${indexes.length} vào bài viết…`, percent: Math.round((order + 0.95) / indexes.length * 100) });
+        const blob = await (await fetch(result.dataUrl)).blob();
+        const upload = await shrinkImage(new File([blob], `muse-${index}.png`, { type: result.mime }));
+        const dataBase64 = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result ?? "").split(",", 2)[1] ?? "");
+          reader.onerror = () => reject(reader.error ?? new Error("Không đọc được ảnh Muse"));
+          reader.readAsDataURL(upload);
+        });
+        const next = await callBe(ArticleDetailSchema, `${base}/images/${index}/import-extension`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ draftVersionId: detail.draftVersionId, contentType: upload.type, dataBase64, accept: autoAccept.on }),
+        });
+        patch({ images: next.images });
+      }
+      setImageProgress({ message: `Đã tạo ${indexes.length} ảnh.`, percent: 100 });
+    } catch (cause) {
+      setImageProgress(null);
+      setImageError(cause instanceof Error && "code" in cause && cause.code === "EXTENSION_TIMEOUT"
+        ? "Không kết nối được Muse Extension. Hãy cài hoặc bật Extension, cấp quyền cho trang này rồi tải lại trang."
+        : errorMessage(cause));
+    } finally {
+      setBusy("");
+    }
   }
 
   /** The new picture always waits for a look: it takes the place of one that was good enough so far. */
@@ -265,13 +317,13 @@ export function ExportTab({ detail, patch, visible, settle, openChecks, overview
 
   const formOpen = changing !== null;
   useEffect(() => {
-    if (mode !== "make" && !formOpen) return;
+    if (!formOpen) return;
     let left = false;
     callBe(MuseStatusSchema, "images/muse-status")
       .then((state) => { if (!left) setMakerProblem(state.required && !["ready", "connected"].includes(state.status) ? state.message || "Dịch vụ tạo ảnh AI đang mất kết nối." : ""); })
       .catch(() => undefined);
     return () => { left = true; };
-  }, [mode, formOpen]);
+  }, [formOpen]);
 
   async function selectImage(index: number, selected: boolean) {
     setBusy("image-selection");
@@ -333,11 +385,11 @@ export function ExportTab({ detail, patch, visible, settle, openChecks, overview
     const allowed = ["image/png", "image/jpeg", "image/webp"];
     if (!allowed.includes(file.type)) {
       setImageError("Chỉ nhận ảnh định dạng PNG, JPEG hoặc WebP.");
-      return;
+      return false;
     }
     if (file.size > 5_000_000) {
       setImageError("Ảnh phải nhỏ hơn 5 MB.");
-      return;
+      return false;
     }
     setBusy(`upload-${index}`);
     setImageError(null);
@@ -359,10 +411,52 @@ export function ExportTab({ detail, patch, visible, settle, openChecks, overview
         body: JSON.stringify({ contentType: upload.type, dataBase64 }),
       });
       patch({ images: next.images });
+      return true;
     } catch (cause) {
       setImageError(errorMessage(cause));
+      return false;
     } finally {
       setBusy("");
+    }
+  }
+
+  async function loadLibrary(query: string, offset: number) {
+    setLibraryLoading(true);
+    setLibraryError(null);
+    try {
+      const params = new URLSearchParams({ limit: "12", offset: String(offset) });
+      if (query.trim()) params.set("q", query.trim());
+      setLibraryPage(await callBe(LibraryPageSchema, `images?${params}`));
+      setLibraryQuery(query.trim());
+      setLibraryOffset(offset);
+    } catch (cause) {
+      setLibraryError(errorMessage(cause));
+    } finally {
+      setLibraryLoading(false);
+    }
+  }
+
+  function openLibrary(index: number) {
+    setLibraryIndex(index);
+    setLibrarySearch("");
+    setLibraryQuery("");
+    setLibraryPage(null);
+    void loadLibrary("", 0);
+  }
+
+  async function chooseLibraryImage(index: number, image: { id: string; mime: string }) {
+    setLibraryError(null);
+    try {
+      const response = await fetch(`/api/be/images/generated/${encodeURIComponent(image.id)}`, { cache: "no-store" });
+      if (!response.ok) throw new Error("Không tải được ảnh từ Thư viện ảnh.");
+      const blob = await response.blob();
+      const mime = blob.type || image.mime;
+      const extension = mime === "image/jpeg" ? "jpg" : mime.split("/")[1];
+      const file = new File([blob], `library-${image.id}.${extension}`, { type: mime });
+      if (await uploadRealImage(index, file)) setLibraryIndex(null);
+      else setLibraryError("Không gắn được ảnh này vào bài viết. Hãy kiểm tra thông báo lỗi và thử ảnh khác.");
+    } catch (cause) {
+      setLibraryError(errorMessage(cause));
     }
   }
 
@@ -469,6 +563,7 @@ export function ExportTab({ detail, patch, visible, settle, openChecks, overview
 
   return (
     <>
+      <Script src="/muse-extension/muse-client.js" strategy="afterInteractive" />
       {visible && slot && createPortal(
         <button type="button" className={`${primary} btn-sm main-action`} disabled={mainButton.disabled} onClick={mainButton.run}
           title={incomplete > 0 ? `Còn ${incomplete} mục chưa viết xong` : !groupSelected ? "Chọn bản này trước khi duyệt" : undefined}>
@@ -489,7 +584,7 @@ export function ExportTab({ detail, patch, visible, settle, openChecks, overview
           <p className="min-w-0 flex-1 basis-60 text-sm text-muted">
             {mode === "find"
               ? `${finder} tìm ảnh trên website Hupuna, các kho ảnh được phép dùng lại và toàn mạng. Bạn chọn ảnh nào thì ảnh đó mới vào bài.`
-              : `AI vẽ ảnh theo cảnh đã ghi, có thể tốn phí. ${autoAccept.on ? "Ảnh tạo xong vào thẳng bài." : "Ảnh chờ bạn duyệt rồi mới vào bài."}`}
+              : `Muse tạo ảnh theo cảnh đã ghi bằng tài khoản của bạn. ${autoAccept.on ? "Ảnh tạo xong vào thẳng bài." : "Ảnh chờ bạn duyệt rồi mới vào bài."}`}
           </p>
           <div className="flex flex-wrap items-center gap-2">
             {mode === "find" && <ModelPicker compact disabled={busy !== ""} />}
@@ -504,7 +599,7 @@ export function ExportTab({ detail, patch, visible, settle, openChecks, overview
               </button>
             )}
             {mode === "make" && toMake.length > 0 && (
-              <button type="button" className={button} disabled={busy !== "" || makerDown} onClick={() => void generateImages(toMake)}>
+              <button type="button" className={button} disabled={busy !== "" || imageJobs.length > 0} onClick={() => void generateImages(toMake)}>
                 Tạo {toMake.length} ảnh AI
               </button>
             )}
@@ -525,12 +620,26 @@ export function ExportTab({ detail, patch, visible, settle, openChecks, overview
             Ảnh tạo xong tự vào bài, không cần duyệt
           </label>
         )}
+        {mode === "make" && (
+          <details className="rounded-lg border border-line bg-raised px-3 py-2 text-sm">
+            <summary className="cursor-pointer font-medium text-text">Hướng dẫn cài Muse Extension</summary>
+            <ol className="mt-2 list-decimal space-y-1 pl-5 text-muted">
+              <li>Tải mã nguồn dự án từ <a className="text-accent underline" href="https://gitlab.com/nducduydev/hupuna-seo/-/archive/develop/hupuna-seo-develop.zip" target="_blank" rel="noreferrer">GitLab</a> rồi giải nén.</li>
+              <li>Mở <code>chrome://extensions</code>, bật Developer mode, chọn Load unpacked rồi chọn thư mục <code>apps/muse-extension</code> có file <code>manifest.json</code>.</li>
+              <li>Mở <a className="text-accent underline" href="https://muse.ai/" target="_blank" rel="noreferrer">muse.ai</a> và đăng nhập tài khoản Muse.</li>
+              <li>Trên domain production, bấm biểu tượng Extension, chọn <strong>Cho phép trang này</strong> và chấp nhận quyền Chrome. Localhost đã được cho phép sẵn.</li>
+              <li>Tải lại trang này. Khi cập nhật code, reload Extension tại <code>chrome://extensions</code> rồi tải lại Web App.</li>
+            </ol>
+            <p className="mt-2 text-xs text-muted">Không cần chạy Python muse2api. Nếu không kết nối được, hãy kiểm tra Extension đang bật và domain đã được cấp quyền.</p>
+          </details>
+        )}
+        {mode === "make" && <p className="text-xs text-muted">Giữ trang này mở đến khi Muse tạo và lưu xong ảnh.</p>}
         {mode === "find" && <SiteImageSync disabled={busy !== ""} onDone={() => keepFound(null)} />}
         {busy === "images" && <TaskLoading label="AI đang gợi ý ảnh cho bài viết…" />}
         {busy === "images-find" && <TaskLoading label={`${finder} đang tìm ảnh và chọn ảnh hợp từng mục…`} />}
-        {mode === "make" && makerDown && (
-          <p role="status" className="rounded-lg bg-warn/8 p-3 text-sm text-warn">{makerProblem} Trong lúc đó bạn dùng cách tìm ảnh hoặc tải ảnh lên.</p>
-        )}
+        {imageProgress && (busy === "images-generate"
+          ? <TaskLoading label={imageProgress.message} progress={imageProgress.percent} />
+          : <p className="text-sm text-ok" role="status">{imageProgress.message}</p>)}
         {mode === "find" && found && busy === "" && withoutPicture.some((i) => !proposals.has(i)) && (
           <p role="status" className="hint">
             {proposals.size === 0 ? "Chưa tìm được ảnh hợp." : `Còn ${withoutPicture.length - proposals.size} vị trí chưa có ảnh hợp.`} Bạn sửa vị trí, tải ảnh lên hoặc tạo ảnh AI.
@@ -610,8 +719,9 @@ export function ExportTab({ detail, patch, visible, settle, openChecks, overview
                         <div className="flex flex-wrap items-center justify-center gap-2">
                           {mode === "find"
                             ? <button type="button" className={`${button} btn-sm`} disabled={busy !== ""} onClick={() => void findImages([i])}>Tìm ảnh</button>
-                            : <button type="button" className={`${button} btn-sm`} disabled={busy !== "" || makerDown} onClick={() => void generateImages([i])}>Tạo ảnh AI</button>}
+                            : <button type="button" className={`${button} btn-sm`} disabled={busy !== "" || imageJobs.length > 0} onClick={() => void generateImages([i])}>Tạo ảnh AI</button>}
                           {uploadButton(i)}
+                          <button type="button" className={`${button} btn-sm`} disabled={busy !== ""} onClick={() => openLibrary(i)}>Chọn từ Thư viện ảnh</button>
                         </div>
                       )}
                     </div>
@@ -626,7 +736,7 @@ export function ExportTab({ detail, patch, visible, settle, openChecks, overview
                 {image.selected !== false && image.pending && (
                   <div className="flex flex-wrap gap-2 border-t border-line bg-surface p-2">
                     <button type="button" className={`${button} btn-sm`} disabled={busy !== ""} onClick={() => void selectImage(i, true)}>Duyệt ảnh</button>
-                    <button type="button" className={`${button} btn-sm`} disabled={busy !== "" || jobAt(i) !== undefined || makerDown} onClick={() => void generateImages([i])}>{jobAt(i) ? "Đang tạo lại…" : "Tạo lại"}</button>
+                    <button type="button" className={`${button} btn-sm`} disabled={busy !== "" || jobAt(i) !== undefined} onClick={() => void generateImages([i])}>{jobAt(i) ? "Đang tạo lại…" : "Tạo lại"}</button>
                     {image.versions?.[0] && (
                       <button type="button" className={`${button} btn-sm`} disabled={busy !== "" || jobAt(i) !== undefined} onClick={() => void takeVersion(i, image.versions![0].generatedImageId)}>Về bản trước</button>
                     )}
@@ -667,6 +777,7 @@ export function ExportTab({ detail, patch, visible, settle, openChecks, overview
                           <button type="button" className={`${button} btn-sm`} disabled={busy !== ""}
                             onClick={() => setEditingImage({ index: i, alt: image.alt, caption: image.caption ?? "" })}>Sửa mô tả</button>
                           {pictureUrl(detail.id, image) && uploadButton(i)}
+                          {(options || pictureUrl(detail.id, image)) && <button type="button" className={`${button} btn-sm`} disabled={busy !== ""} onClick={() => openLibrary(i)}>Chọn từ Thư viện ảnh</button>}
                           {image.generatedImageId && (
                             <button type="button" className={`${button} btn-sm`} onClick={() => void savePicture(i)}>Tải về</button>
                           )}
@@ -680,6 +791,36 @@ export function ExportTab({ detail, patch, visible, settle, openChecks, overview
           })}
         </ul>
       </section>
+
+      {libraryIndex !== null && detail.images[libraryIndex] && (
+        <Modal wide title="Chọn từ Thư viện ảnh" description={`Ảnh ${libraryIndex + 1}: ${detail.images[libraryIndex].alt || detail.images[libraryIndex].shot}`} onClose={() => setLibraryIndex(null)}>
+          <form className="mt-4 flex gap-2" onSubmit={(event) => { event.preventDefault(); void loadLibrary(librarySearch, 0); }}>
+            <input className={field} type="search" aria-label="Tìm ảnh trong thư viện" placeholder="Tìm theo mô tả ảnh" value={librarySearch} onChange={(event) => setLibrarySearch(event.target.value)} />
+            <button className={button} type="submit" disabled={libraryLoading || busy !== ""}>Tìm</button>
+          </form>
+          {libraryError && <p className="mt-3 text-sm text-danger" role="alert">{libraryError}</p>}
+          {libraryLoading ? <p className="mt-4 text-sm text-muted" role="status">Đang tải ảnh…</p> : libraryPage?.items.length === 0 ? <p className="mt-4 text-sm text-muted">Không có ảnh phù hợp trong thư viện.</p> : (
+            <ul className="mt-4 grid max-h-[55vh] grid-cols-2 gap-3 overflow-y-auto sm:grid-cols-3">
+              {libraryPage?.items.map((image) => (
+                <li key={image.id} className="overflow-hidden rounded-lg border border-line bg-surface">
+                  <img className="aspect-square w-full object-cover" src={`/api/be/images/generated/${encodeURIComponent(image.id)}`} alt={image.prompt} loading="lazy" />
+                  <div className="flex flex-col gap-2 p-2">
+                    <p className="line-clamp-2 text-xs" title={image.prompt}>{image.prompt}</p>
+                    <button className={`${button} btn-sm`} type="button" disabled={busy !== ""} onClick={() => void chooseLibraryImage(libraryIndex, image)}>{busy === `upload-${libraryIndex}` ? "Đang gắn…" : "Dùng ảnh này"}</button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+          {libraryPage && libraryPage.total > 12 && (
+            <div className="mt-3 flex items-center justify-between gap-2 text-sm text-muted">
+              <button className={`${button} btn-sm`} type="button" disabled={libraryLoading || libraryOffset === 0} onClick={() => void loadLibrary(libraryQuery, Math.max(0, libraryOffset - 12))}>Trước</button>
+              <span>{libraryOffset + 1}–{Math.min(libraryOffset + 12, libraryPage.total)} / {libraryPage.total}</span>
+              <button className={`${button} btn-sm`} type="button" disabled={libraryLoading || libraryOffset + 12 >= libraryPage.total} onClick={() => void loadLibrary(libraryQuery, libraryOffset + 12)}>Sau</button>
+            </div>
+          )}
+        </Modal>
+      )}
 
       {zoomIndex !== null && pictureUrl(detail.id, detail.images[zoomIndex]) && detail.images[zoomIndex].selected !== false && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4" role="presentation" onClick={() => setZoomIndex(null)}>

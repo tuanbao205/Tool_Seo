@@ -2,13 +2,31 @@
 
 Chrome Extension Manifest V3 tạo ảnh bằng phiên Muse đang đăng nhập trong Chrome. Extension chạy automation trong tab `muse.ai`; không gọi Python gateway, không lưu cookie hay API key. Prompt và ảnh tham chiếu đi trực tiếp từ Web App tới tab Muse trong trình duyệt; sau khi tạo, Web App gửi ảnh kết quả tới Writer để lưu vào thư viện.
 
-## Load unpacked
+## Cài Extension trên Chrome
 
-1. Mở `chrome://extensions` và bật **Developer mode**.
-2. Chọn **Load unpacked**, trỏ tới thư mục `apps/muse-extension`.
-3. Có thể đăng nhập sẵn ở `https://muse.ai/`. Nếu chưa đăng nhập, khi bắt đầu tạo ảnh Extension sẽ tự mở Muse ở tab phía trước để bạn đăng nhập.
-4. Dùng Web App trên `http://localhost` hoặc `http://127.0.0.1`: các origin này được cho phép mặc định. Với production, mở Web App, bấm biểu tượng Extension rồi bấm **Cho phép trang này**. Chrome sẽ hỏi quyền đúng domain đang mở.
-5. Tải lại Web App sau lần cấp quyền đầu tiên. Mở `demo_webapp.html` qua một static web server localhost để thử `ping`, tạo ảnh và ảnh tham chiếu.
+### Cài lần đầu
+
+1. Lấy mã nguồn dự án về máy và giải nén nếu tải dưới dạng ZIP.
+2. Trên Chrome, mở `chrome://extensions` rồi bật **Developer mode** ở góc trên bên phải.
+3. Chọn **Load unpacked**. Chọn đúng thư mục `apps/muse-extension` — thư mục này phải chứa file `manifest.json` ngay bên trong.
+4. Kiểm tra thẻ **Muse Image Bridge** xuất hiện và đang bật.
+5. Mở `https://muse.ai/` và đăng nhập tài khoản Muse cá nhân trong Chrome.
+6. Mở Web App:
+   - Với `http://localhost` hoặc `http://127.0.0.1`, Extension đã được cho phép sẵn.
+   - Với domain production, mở Web App, bấm biểu tượng Extension trên thanh công cụ Chrome rồi chọn **Cho phép trang này**. Chấp nhận hộp thoại quyền của Chrome.
+7. Tải lại tab Web App. Vào **Thư viện ảnh AI** và kiểm tra trạng thái Extension đã kết nối.
+
+### Cập nhật Extension sau khi pull code mới
+
+1. Đảm bảo Chrome Extension đang trỏ tới thư mục `apps/muse-extension` của bản code mới.
+2. Mở `chrome://extensions` và bấm nút **Reload** trên thẻ Muse Image Bridge.
+3. Tải lại tab Web App để trang kết nối lại với Extension.
+
+Nếu Web App báo không nhận được phản hồi, hãy kiểm tra Extension đang bật, domain hiện tại đã được cho phép trong popup, sau đó reload Extension và tải lại Web App. Không cần chạy Python `muse2api`.
+
+### Thử trang demo
+
+Mở `demo_webapp.html` qua static web server localhost để thử `ping`, tạo ảnh và ảnh tham chiếu.
 
 Ví dụ phục vụ demo khi phát triển (chỉ để mở file HTML; Web App và Extension khi sử dụng không cần Python server):
 

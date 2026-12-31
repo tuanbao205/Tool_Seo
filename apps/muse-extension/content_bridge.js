@@ -21,6 +21,14 @@
     if (event.source !== window || event.origin !== location.origin) return;
     const message = event.data;
     if (message?.channel !== "muse-extension-webapp" || typeof message.id !== "string") return;
+    if (message.type === "cancel") {
+      const port = pending.get(message.id);
+      if (port) {
+        pending.delete(message.id);
+        port.disconnect();
+      }
+      return;
+    }
     if (pending.has(message.id)) return;
     if (!await isAllowed()) {
       reply(message.id, "error", { error: { code: "APP_ORIGIN_NOT_ALLOWED", message: "Hãy cho phép domain này trong popup Muse Image Bridge." } });

@@ -214,6 +214,33 @@ def generate_text(request: Request, article_id: int, index: int, body: GenerateT
     return views.detail(request.app.state.store, article_id)
 
 
+class ImportExtensionImage(Camel):
+    draft_version_id: int = Field(ge=1)
+    content_type: str
+    data_base64: str
+    accept: bool = False
+
+
+@router.post("/images/{index}/import-extension")
+def import_extension_image(request: Request, article_id: int, index: int, body: ImportExtensionImage,
+                           user: str = User) -> ArticleDetail:
+    try:
+        image = base64.b64decode(body.data_base64, validate=True)
+    except (binascii.Error, ValueError):
+        raise ApiError(400, "INVALID_IMAGE", "Dữ liệu ảnh Muse không hợp lệ") from None
+    mime = body.content_type.strip().lower()
+    valid = (
+        (mime == "image/png" and image.startswith(b"\x89PNG\r\n\x1a\n"))
+        or (mime == "image/jpeg" and image.startswith(b"\xff\xd8"))
+        or (mime == "image/webp" and len(image) >= 12 and image[:4] == b"RIFF" and image[8:12] == b"WEBP")
+    )
+    if not valid or not image or len(image) > 4_000_000:
+        raise ApiError(400, "INVALID_IMAGE", "Ảnh Muse phải là PNG, JPEG hoặc WebP và không quá 4 MB")
+    _held(request, article_id, lambda: _images(request).import_extension_image(
+        article_id, index, body.draft_version_id, image, mime, body.accept))
+    return views.detail(request.app.state.store, article_id)
+
+
 @standalone_router.post("/requests/{request_id}/cancel", status_code=204)
 def cancel_image_request(request: Request, request_id: str, user: str = User) -> None:
     request.app.state.store.cancel_image_request(request_id)

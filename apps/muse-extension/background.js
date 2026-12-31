@@ -33,33 +33,49 @@ function error(code, message) {
   return Object.assign(new Error(message), { code });
 }
 
-async function waitForTab(tabId, timeoutMs = 30000) {
+function throwIfAborted(signal) {
+  if (signal.aborted) throw error("REQUEST_CANCELLED", "Yêu cầu tạo ảnh đã bị hủy.");
+}
+
+async function waitForTab(tabId, timeoutMs = 30000, signal) {
+  throwIfAborted(signal);
   const tab = await chrome.tabs.get(tabId);
   if (tab.status === "complete") return;
   await new Promise((resolve, reject) => {
-    const timer = setTimeout(() => {
+    const cleanup = () => {
+      clearTimeout(timer);
       chrome.tabs.onUpdated.removeListener(onUpdated);
+      signal.removeEventListener("abort", onAbort);
+    };
+    const timer = setTimeout(() => {
+      cleanup();
       reject(error("MUSE_PAGE_TIMEOUT", "Muse không tải xong trong thời gian cho phép."));
     }, timeoutMs);
+    function onAbort() {
+      cleanup();
+      reject(error("REQUEST_CANCELLED", "Yêu cầu tạo ảnh đã bị hủy."));
+    }
     function onUpdated(updatedId, change) {
       if (updatedId === tabId && change.status === "complete") {
-        clearTimeout(timer);
-        chrome.tabs.onUpdated.removeListener(onUpdated);
+        cleanup();
         resolve();
       }
     }
     chrome.tabs.onUpdated.addListener(onUpdated);
+    signal.addEventListener("abort", onAbort, { once: true });
   });
+  throwIfAborted(signal);
 }
 
-async function getMuseTab(port) {
+async function getMuseTab(port, signal) {
+  throwIfAborted(signal);
   const tabs = await chrome.tabs.query({ url: MUSE_URLS });
   let tab = tabs.find((item) => item.id != null && !item.active);
   if (!tab) {
     tab = await chrome.tabs.create({ url: THREAD_URL, active: false });
   }
   if (tab.id == null) throw error("MUSE_TAB_UNAVAILABLE", "Không mở được tab Muse.");
-  await waitForTab(tab.id);
+  await waitForTab(tab.id, 30000, signal);
 
   post(port, { type: "progress", progress: { phase: "muse", message: "Đang mở Muse…", percent: 5 } });
   const [result] = await chrome.scripting.executeScript({
@@ -72,9 +88,10 @@ async function getMuseTab(port) {
       return true;
     },
   });
+  throwIfAborted(signal);
   if (!result?.result) {
     await chrome.tabs.update(tab.id, { url: THREAD_URL, active: false });
-    await waitForTab(tab.id);
+    await waitForTab(tab.id, 30000, signal);
   }
   return tab.id;
 }
@@ -94,14 +111,20 @@ async function getMuseAuthStatus() {
   }
 }
 
-async function sendMuse(tabId, message) {
+async function sendMuse(tabId, message, signal) {
   try {
-    return await chrome.tabs.sendMessage(tabId, { target: "muse-image-bridge", ...message });
+    if (signal) throwIfAborted(signal);
+    const result = await chrome.tabs.sendMessage(tabId, { target: "muse-image-bridge", ...message });
+    if (signal) throwIfAborted(signal);
+    return result;
   } catch {
+    if (signal?.aborted) throw error("REQUEST_CANCELLED", "Yêu cầu tạo ảnh đã bị hủy.");
     try {
       await chrome.scripting.executeScript({ target: { tabId }, files: ["content_muse.js"] });
+      if (signal) throwIfAborted(signal);
       return await chrome.tabs.sendMessage(tabId, { target: "muse-image-bridge", ...message });
     } catch {
+      if (signal?.aborted) throw error("REQUEST_CANCELLED", "Yêu cầu tạo ảnh đã bị hủy.");
       throw error("MUSE_CONTENT_UNAVAILABLE", "Không kết nối được trang Muse. Hãy tải lại tab Muse rồi thử lại.");
     }
   }
@@ -126,7 +149,8 @@ function validateReferences(referenceImages) {
   return referenceImages;
 }
 
-async function handle(port, senderOrigin, request) {
+async function handle(port, senderOrigin, request, active) {
+  throwIfAborted(active.controller.signal);
   if (!await isAllowedOrigin(senderOrigin)) {
     throw error("APP_ORIGIN_NOT_ALLOWED", "Hãy mở popup Extension và bấm ‘Cho phép trang này’.");
   }
@@ -136,8 +160,9 @@ async function handle(port, senderOrigin, request) {
     throw error("INVALID_PROMPT", "Hãy nhập mô tả ảnh cần tạo.");
   }
   const references = validateReferences(request.referenceImages);
-  const tabId = await getMuseTab(port);
-  activeRequests.set(request.requestId, { port, tabId });
+  const tabId = await getMuseTab(port, active.controller.signal);
+  active.tabId = tabId;
+  throwIfAborted(active.controller.signal);
   try {
     post(port, { type: "progress", progress: { phase: "prepare", message: "Đang chuẩn bị hội thoại Muse…", percent: 10 } });
     const result = await sendMuse(tabId, {
@@ -146,7 +171,8 @@ async function handle(port, senderOrigin, request) {
       prompt: request.prompt.trim(),
       size: typeof request.size === "string" ? request.size : "1:1",
       referenceImages: references,
-    });
+    }, active.controller.signal);
+    throwIfAborted(active.controller.signal);
     if (!result?.ok) {
       if (result?.code === "AUTH_REQUIRED") {
         await chrome.tabs.update(tabId, { url: "https://muse.ai/", active: true });
@@ -167,11 +193,29 @@ chrome.runtime.onMessage.addListener((message, sender) => {
   post(active.port, { type: "progress", progress: message.progress });
 });
 
+function cancelRequest(requestId, active) {
+  if (active.controller.signal.aborted) return;
+  active.controller.abort();
+  if (active.tabId != null) {
+    chrome.tabs.sendMessage(active.tabId, {
+      target: "muse-image-bridge",
+      action: "cancelGeneration",
+      requestId,
+    }).catch(() => {});
+  }
+}
+
 chrome.runtime.onConnect.addListener((port) => {
   if (port.name !== "muse-image-bridge") return;
   const senderUrl = port.sender?.url;
   let senderOrigin = "";
   try { senderOrigin = new URL(senderUrl).origin; } catch { port.disconnect(); return; }
+
+  port.onDisconnect.addListener(() => {
+    for (const [requestId, active] of activeRequests) {
+      if (active.port === port) cancelRequest(requestId, active);
+    }
+  });
 
   port.onMessage.addListener((request) => {
     if (request.type === "ping") {
@@ -220,16 +264,32 @@ chrome.runtime.onConnect.addListener((port) => {
       });
       return;
     }
+    const requestId = request.requestId;
+    if (typeof requestId !== "string" || activeRequests.has(requestId)) {
+      post(port, {
+        type: "error",
+        requestId,
+        error: { code: "INVALID_REQUEST_ID", message: "Mã request không hợp lệ hoặc đang được xử lý." },
+      });
+      return;
+    }
+    const active = { port, controller: new AbortController(), tabId: null };
+    activeRequests.set(requestId, active);
     const run = queue.then(async () => {
       try {
-        const result = await handle(port, senderOrigin, request);
-        post(port, { type: "result", requestId: request.requestId, result });
+        throwIfAborted(active.controller.signal);
+        const result = await handle(port, senderOrigin, request, active);
+        post(port, { type: "result", requestId, result });
       } catch (cause) {
-        post(port, {
-          type: "error",
-          requestId: request.requestId,
-          error: { code: cause.code || "MUSE_EXTENSION_ERROR", message: cause.message || "Không thể tạo ảnh." },
-        });
+        if (!active.controller.signal.aborted) {
+          post(port, {
+            type: "error",
+            requestId,
+            error: { code: cause.code || "MUSE_EXTENSION_ERROR", message: cause.message || "Không thể tạo ảnh." },
+          });
+        }
+      } finally {
+        activeRequests.delete(requestId);
       }
     });
     queue = run.catch(() => {});

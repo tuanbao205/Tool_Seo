@@ -7,6 +7,7 @@
       const id = crypto.randomUUID();
       const timeout = setTimeout(() => {
         window.removeEventListener("message", onMessage);
+        window.postMessage({ channel: CHANNEL, id, type: "cancel" }, location.origin);
         reject(Object.assign(new Error("Không nhận được phản hồi từ Muse Extension."), { code: "EXTENSION_TIMEOUT" }));
       }, timeoutMs);
 

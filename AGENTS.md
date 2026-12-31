@@ -27,6 +27,7 @@ Tool SEO nội bộ cho Hupuna (công ty bán bao bì: hộp carton, băng keo, 
 - Secret (API key) chỉ để trong `.env`, không commit. Có `.env.example`.
 - Làm theo thứ tự ưu tiên: giai đoạn C chạy được với một từ khóa trước, rồi mới tới A và B.
 - Viết test cho phần logic thuần: chuẩn hóa URL, phân cụm, rule engine onpage.
+- Chuẩn engineering & cấu trúc code: luôn áp dụng skill `.agents/skills/lifetex-dev-standards/SKILL.md` (giữ cấu trúc thư mục rõ ràng, file mới ≤ 300 dòng, incremental refactor "chạm đâu dọn đó", kiểm thử & typecheck trước khi hoàn tất).
 
 
 # GLOBAL RULES
